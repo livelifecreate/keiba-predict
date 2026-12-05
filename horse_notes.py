@@ -134,6 +134,24 @@ def _pos(r):
     return int(r["pos_raw"]) if str(r.get("pos_raw", "")).isdigit() else None
 
 
+# ハイペースの基準（analyze/highpace_front_test.py・2026-12-05）: 前半3F−後半3F が芝ダ×距離帯の全走で最も前傾な25%の境目
+HIGH_PACE = {("ダ", 0): -3.4, ("ダ", 1): -8.3, ("ダ", 2): -2.5, ("ダ", 3): -6.9,
+             ("芝", 0): -1.5, ("芝", 1): -0.5, ("芝", 2): -0.2, ("芝", 3): -0.5}
+
+
+def lead_pace(r):
+    """その走で逃げていたら ("hp"=ハイペース / "slow"=そうでない, ペース表記)。逃げていない・不明なら None"""
+    c1 = str(r.get("corner", "")).split("-")[0]
+    m = re.match(r"^(芝|ダ)(\d+)", r.get("dist_raw", ""))
+    pm = re.match(r"^(\d+\.\d)-(\d+\.\d)$", str(r.get("pace", "")))
+    if c1 != "1" or not m or not pm:
+        return None
+    d = int(m.group(2))
+    band = 0 if d <= 1400 else 1 if d <= 1700 else 2 if d <= 2000 else 3
+    diff = float(pm.group(1)) - float(pm.group(2))
+    return ("hp" if diff <= HIGH_PACE[(m.group(1), band)] else "slow"), r["pace"]
+
+
 def _stat(rs):
     ps = [p for p in (_pos(r) for r in rs) if p]
     return len(ps), sum(p == 1 for p in ps), sum(p <= 3 for p in ps)
@@ -416,6 +434,16 @@ def build(sorted_results, race_info, race_class: int, track_condition: str, odds
                     S.append(f"{head}は{'・'.join(why)}（理由のある負け・参考）")
                 elif why and len(flat) >= 2:
                     W.append(f"{head}は{'・'.join(why)}だが、その前も大敗続き（同じ形の馬は案Gの見込みより3着内-7pt）")
+            # 15. 前走で逃げて6着以下（2026-12-05・表示のみ・analyze/highpace_front_test.py）: 案G上位5頭に限る。
+            #     ハイペースで逃げて潰れた馬は人気より3着内+8.6pt（学習+7.5/テスト+9.8・n=47）・複勝回収111%＝理由のある負け。
+            #     楽な流れで逃げて負けた馬は3着内19%・人気比-11.8pt・案G比-15.4pt（両期間マイナス・n=115）＝本当に弱っている
+            if rank <= 5 and flat and (_pos(flat[0]) or 0) >= 6:
+                lp = lead_pace(flat[0])
+                if lp and lp[0] == "hp":
+                    S.append(f"前走{_pos(flat[0])}着はハイペース（前半-後半3F {lp[1]}）で逃げたため（理由のある負け。"
+                             "能力上位の同じ形は人気より3着内+9pt・複勝回収111%）")
+                elif lp:
+                    W.append(f"前走は楽な流れ（前半-後半3F {lp[1]}）で逃げて{_pos(flat[0])}着（能力上位の同じ形は3着内19%で、案Gの見込みを15pt下回る）")
         else:
             W.append("通算成績を取得できず（距離・コース・道悪の評価なし）")
 
