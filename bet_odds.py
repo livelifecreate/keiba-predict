@@ -7,6 +7,7 @@ cache/ は git に載らないため、画面に出す分だけ results/ に置�
 
   馬連5頭BOX（予想1〜5位・10点）… 全レースで常に出す
   三連複1軸-相手（CSVの買い目6点。無ければ予想1位軸-2〜5位）
+  馬連1・2位から流し（1番人気が案G6位以下のときだけ・fav_lowrank_hint の参考買い目）
 
   python3 bet_odds.py --date 2026-10-31   # その日の全レースを書き出し（odds_snapshot.py の後に実行）
 """
@@ -27,14 +28,17 @@ def latest_snapshot(race_id: str):
 
 
 def read_csv(path: str):
-    """(race_id, 予想順の馬番リスト, 三連複買い目[(a,b,c)...]) を返す"""
-    race_id, ranked, trio = "", [], []
+    """(race_id, 予想順の馬番リスト, 三連複買い目[(a,b,c)...], 参考の馬連流し[(a,b)...]) を返す"""
+    import fav_lowrank_hint
+    race_id, ranked, trio, fav_pairs = "", [], [], []
     section = "horses"
     with open(path, encoding="utf-8-sig", newline="") as f:
         for parts in csv.reader(f):
             if not parts:
                 continue
             head = parts[0]
+            if head == "" and len(parts) > 1 and parts[1].startswith(fav_lowrank_hint.BET):
+                fav_pairs = fav_lowrank_hint.parse_bet(parts[1])
             if head == "■レース情報" and len(parts) > 2:
                 race_id = parts[2]
             elif head == "■三連複1軸-相手":
@@ -48,7 +52,7 @@ def read_csv(path: str):
                 if len(nums) == 3:
                     trio.append(tuple(sorted(nums)))
     ranked = [n for _, n in sorted(ranked)]
-    return race_id, ranked, trio
+    return race_id, ranked, trio, fav_pairs
 
 
 def _odds(table: dict, nums) -> float | None:
@@ -75,7 +79,7 @@ def _block(table: dict, combos: list) -> dict:
 
 
 def build(path: str) -> dict | None:
-    race_id, ranked, trio = read_csv(path)
+    race_id, ranked, trio, fav_pairs = read_csv(path)
     if not re.fullmatch(r"\d{12}", race_id or "") or len(ranked) < 2:
         return None
     snap = latest_snapshot(race_id)
@@ -91,6 +95,7 @@ def build(path: str) -> dict | None:
         "馬連1-2": _odds(odds.get("4"), ranked[:2]),
         "馬連5頭BOX": {"馬番": top5, **_block(odds.get("4"), list(combinations(top5, 2)))},
         "三連複1軸": {"馬番": ranked[:5], **_block(odds.get("7"), trio)} if trio else None,
+        "馬連1・2位流し": _block(odds.get("4"), fav_pairs) if fav_pairs else None,
     }
 
 

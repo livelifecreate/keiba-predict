@@ -32,6 +32,7 @@ import plan_d
 import horse_notes
 import pace_forecast
 import axis_hint
+import fav_lowrank_hint
 import odds_snapshot
 
 
@@ -518,6 +519,12 @@ def main(argv=None):
             for _l in _hint:
                 print(f"  {_l}")
             eval_comment = list(eval_comment) + _hint
+        # 1番人気が案G6位以下のときの参考買い目（馬連1・2位から流し・表示専用。FAV_HINT=0 で無効）
+        if fav_lowrank_hint.enabled() and odds_map:
+            _fh = fav_lowrank_hint.comment_lines(sorted_r, odds_map)
+            for _l in _fh:
+                print(f"  {_l}")
+            eval_comment = list(eval_comment) + _fh
 
         # 強み・弱みコメント（表示専用・採点には使わない。HORSE_NOTES=0 で無効）
         notes_rows = None

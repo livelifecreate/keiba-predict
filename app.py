@@ -362,6 +362,12 @@ data["eval_comments"] = [c for c in data["eval_comments"] if c not in _axis_line
 if _axis_lines:
     st.info("\n\n".join(_axis_lines), icon="🔄")
 
+# 1番人気を案Gが低く見たときの参考買い目（fav_lowrank_hint.py・1番人気が案G6位以下のとき）
+_fav_lines = [c for c in data["eval_comments"] if c.startswith(("【1番人気の参考】", "1・2位から流すなら:"))]
+data["eval_comments"] = [c for c in data["eval_comments"] if c not in _fav_lines]
+if _fav_lines:
+    st.info("\n\n".join(_fav_lines), icon="💡")
+
 # 評価コメント（案D/案Gの明細行は出走表と重複するので畳む）
 _plan_d_lines = [c for c in data["eval_comments"] if c.startswith(("案D", "【案D", "案G", "【案G"))]
 data["eval_comments"] = [c for c in data["eval_comments"] if c not in _plan_d_lines]
@@ -443,6 +449,12 @@ with col2:
         _odds_block("■ 馬連5頭BOX（予想1〜5位）", box, fallback)
         if odds_info and odds_info.get("馬連1-2") is not None:
             st.caption(f"参考: 馬連1-2（予想1位×2位）{_fmt(odds_info['馬連1-2'])}")
+    # 1番人気が案G6位以下のときだけ: 参考の馬連1・2位から流し
+    _fav_bet = next((c for c in _fav_lines if c.startswith("1・2位から流すなら:")), "")
+    if _fav_bet:
+        import fav_lowrank_hint
+        _fb = [f"{a}-{b}" for a, b in fav_lowrank_hint.parse_bet(_fav_bet)]
+        _odds_block("💡 参考: 馬連1・2位から流し", (odds_info or {}).get("馬連1・2位流し"), _fb)
 
 with col3:
     if data["form7_combos"]:
