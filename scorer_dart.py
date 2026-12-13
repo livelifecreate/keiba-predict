@@ -1583,9 +1583,15 @@ def save_csv(results: list[tuple], race_info, odds_map: dict = None, training_da
             # 相手幅は trio_formation.TRIO_RELAY で一元管理（デフォルト相手2〜6位=10点）。
             # クラス別に 4box/5box と分けていたが、予想1位が最も信頼できる軸であることが
             # 判明し、1軸-相手型に統一した。詳細は trio_formation.py 参照。
-            axis, relay, formb_list, _pts = trio_formation.formation(nums, race_class)
+            _fav = trio_formation.favorite_number(
+                [(e.horse_number, (odds_map or {}).get(e.horse_name)) for e, _ in sorted_results])
+            axis, relay, formb_list, _pts = trio_formation.formation(nums, race_class, favorite=_fav)
+            _, _swapped = trio_formation.relay_with_favorite(nums, race_class, _fav)
             r_start, r_end = trio_formation.relay_range(race_class)
             box_label = trio_formation.label(race_class)
+            relay_text = (f"相手(予想{r_start}〜{r_end}位):{','.join(str(x) for x in relay)}" if _swapped is None else
+                          f"相手(予想{r_start}〜{r_end - 1}位+1番人気):{','.join(str(x) for x in relay)}"
+                          f" ※予想{r_end}位の{_swapped}番を1番人気の{_fav}番に入替")
 
             # 参考: より攻める2軸型（予想1・2位固定-相手3〜9位）
             ax0, ax1 = nums[0], nums[1]
@@ -1605,7 +1611,7 @@ def save_csv(results: list[tuple], race_info, odds_map: dict = None, training_da
             writer.writerow([])
             writer.writerow(["■三連複1軸-相手",
                              box_label,
-                             f"軸:{axis}番{top_entry.horse_name} / 相手(予想{r_start}〜{r_end}位):{','.join(str(x) for x in relay)}",
+                             f"軸:{axis}番{top_entry.horse_name} / {relay_text}",
                              f"{len(formb_list)}点"])
             for c in formb_list:
                 writer.writerow(["", f"{c[0]}－{c[1]}－{c[2]}"])

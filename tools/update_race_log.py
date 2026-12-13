@@ -30,12 +30,22 @@ def load_races(day: str):
         detail = next((r[2] for r in rows if r and r[0] == "■買いサイン" and len(r) > 2), "")
         pace = next((r[1] for r in rows if r and r[0] == "" and len(r) > 1 and "ペース想定" in r[1]), "")
         rid = next((r[2] for r in rows if r and r[0] == "■レース情報" and len(r) > 2), "")
+        # 三連複の買い目（CSVの「■三連複1軸-相手」の組み合わせ。1番人気の入れ替えを反映するため）
+        trio_combos, sec = set(), None
+        for r in rows:
+            if r and r[0].startswith("■"):
+                sec = r[0]
+            elif sec == "■三連複1軸-相手" and r and r[0] == "" and len(r) > 1:
+                ns = re.findall(r"\d+", r[1])
+                if len(ns) == 3:
+                    trio_combos.add(frozenset(ns))
         out.append({
             "venue": Path(p).parent.name, "r": int(m.group(1)) if m else 0,
             "name": m.group(4) if m else Path(p).stem, "n": len(horses), "rid": rid,
             "buy": "見送り" not in sign, "detail": detail,
             "pace": re.sub(r"【ペース想定】|\s*※.*", "", pace).strip(),
             "top5": [(r[ix["馬番"]], r[ix["馬名"]]) for r in horses[:5]],
+            "trio": trio_combos,
         })
     return sorted(out, key=lambda x: (x["venue"], x["r"]))
 
@@ -150,7 +160,10 @@ def section(day: str, races: list, results: dict, pays: dict = None) -> str:
             rtxt = " - ".join(f"{b}番" for _, b, _ in res)
             nums = {b for _, b, _ in res}
             t5 = {n for n, _ in x["top5"]}
-            trio = "◎的中" if len(nums & t5) == 3 and x["top5"][0][0] in nums else "✗"
+            if x.get("trio"):
+                trio = "◎的中" if frozenset(nums) in x["trio"] else "✗"
+            else:
+                trio = "◎的中" if len(nums & t5) == 3 and x["top5"][0][0] in nums else "✗"
             quin = "◎的中" if len([1 for _, b, _ in res[:2] if b in t5]) == 2 else "✗"
         else:
             rtxt, trio, quin = "（レース後に追記）", "—", "—"
@@ -168,7 +181,7 @@ def section(day: str, races: list, results: dict, pays: dict = None) -> str:
                 myres.append("（結果待ち）")
         lines.append(f"| {x['venue']} | {x['r']} | {nm} | {x['n']} | {mark} | {top5} | {x['pace']} | {rtxt} | {trio} | {quin} "
                      f"| {'<br>'.join(my) or '—'} | {'<br>'.join(myres) or '—'} |")
-    lines += ["", f"- 買いサイン **{n_buy}件** / 対象{len(races)}レース。三連複＝1軸(予想1位)-相手2〜5位の6点、馬連＝上位5頭BOX 10点。",
+    lines += ["", f"- 買いサイン **{n_buy}件** / 対象{len(races)}レース。三連複＝1軸(予想1位)-相手2〜5位の6点（1番人気が上位5頭の外なら5位と入替）、馬連＝上位5頭BOX 10点。",
               "- 的中欄は「買っていたら」を含め全レース記録（見送りレースのフィルタ検証のため）。"]
     if tot_in:
         lines.append(f"- **実際の収支: 投資{tot_in:,}円 / 払戻{tot_got:,}円 / {tot_got - tot_in:+,}円**"

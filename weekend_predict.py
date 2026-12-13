@@ -608,6 +608,11 @@ def main(argv=None):
                 "top8":       horse_label(7),
                 "level":      sign_level,
                 "race_class": race_class,
+                # 三連複の相手（1番人気の入れ替え込み・trio_formation.relay_with_favorite）
+                "trio_relay": trio_formation.relay_with_favorite(
+                    [e.horse_number for e, _ in sorted_r], race_class,
+                    trio_formation.favorite_number([(e.horse_number, (odds_map or {}).get(e.horse_name)) for e, _ in sorted_r])),
+                "labels":     {e.horse_number: f"{e.horse_number}番{e.horse_name}" for e, _ in sorted_r},
             })
 
     # ── 買いサインまとめ ──────────────────────────────────────────────
@@ -636,9 +641,12 @@ def main(argv=None):
             rc = s.get("race_class", 0)
             start, end = trio_formation.relay_range(rc)
             axis = s["top1"]
-            himo = "・".join(h for h in [s.get(f"top{i}","") for i in range(2, end + 1)] if h)
+            relay, swapped = s.get("trio_relay") or ([], None)
+            himo = "・".join(s["labels"].get(h, str(h)) for h in relay) if relay else \
+                "・".join(h for h in [s.get(f"top{i}","") for i in range(2, end + 1)] if h)
+            note = f"（予想{end}位の{swapped}番→1番人気に入替）" if swapped is not None else ""
             print(f"  {s['date']} {s['venue']} {s['name']}  {s['dist']}  {s['n']}頭")
-            print(f"  軸: {axis} → 相手(予想{start}〜{end}位): {himo}  {trio_formation.point_count(rc)}点")
+            print(f"  軸: {axis} → 相手(予想{start}〜{end}位){note}: {himo}  {trio_formation.point_count(rc)}点")
             print(f"  馬連: {s['top1']} × {s['top2']}")
             print(f"  ({s['detail']})")
             print(f"  race_id: {s['race_id']}")

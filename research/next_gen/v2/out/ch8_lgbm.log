@@ -1,0 +1,9 @@
+Traceback (most recent call last):
+  File "/Users/du/Documents/競馬予想システム/research/next_gen/v2/ch8_scores.py", line 77, in <module>
+    lgbm_scores() if "--lgbm" in sys.argv else base_scores()
+    ~~~~~~~~~~~^^
+  File "/Users/du/Documents/競馬予想システム/research/next_gen/v2/ch8_scores.py", line 61, in lgbm_scores
+    import lgbm_rank_test as LG
+  File "/Users/du/Documents/競馬予想システム/analyze/lgbm_rank_test.py", line 23, in <module>
+    import lightgbm as lgb
+ModuleNotFoundError: No module named 'lightgbm'

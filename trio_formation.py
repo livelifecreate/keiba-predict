@@ -17,7 +17,15 @@ scorer_dart.py すべてに反映される（＝柔軟に対応するための�
   予想順位別の複勝率は 1位49% > 2位42% > 3位35%… と単調で、1位が最も信頼できる軸。
   2軸型は不安定な予想2位を必須にするため夏に弱く、1軸型に統一した（2026-08-02）。
 """
+import os
 from itertools import combinations
+
+# 1番人気の入れ替え（2026-12-12・ユーザー承認）: 1番人気が予想上位（軸＋相手）にいなければ、
+# 相手の最下位（予想5位）を1番人気に入れ替える。点数は変わらない。
+# 検証 analyze/favorite_include_test.py（買い条件446R）: 三連複1軸6点 的中22.9→23.8%・ROI130→130%・上位3除外88→88%、
+# 該当46Rでは 的中15→24%・除3 55→67%、2勝以上全体 ROI110→115%。馬連5頭BOXは悪化（114→112%）するので入れ替えない。
+# TRIO_FAV_SWAP=0 で無効（従来どおり予想2〜5位）。
+FAV_SWAP = os.environ.get("TRIO_FAV_SWAP", "1") != "0"
 
 # 相手 = 予想 start〜end 位（1始まり・両端含む）。クラス別に上書き可能。
 #   race_class: 0=未勝利 1=1勝 2=2勝 3=3勝 4=OP 5=GIII 6=GII 7=GI
@@ -43,8 +51,39 @@ def point_count(race_class):
     return w * (w - 1) // 2
 
 
-def formation(nums, race_class):
+def favorite_number(pairs):
+    """[(馬番, 単勝オッズ)] から1番人気の馬番を返す（オッズ0・未取得は除く。取れなければ None）"""
+    vals = []
+    for num, o in pairs:
+        try:
+            o = float(o)
+        except (TypeError, ValueError):
+            continue
+        if o > 0:
+            vals.append((o, num))
+    if not vals:
+        return None
+    vals.sort(key=lambda x: x[0])
+    if len(vals) > 1 and vals[0][0] == vals[1][0]:
+        return None          # 1番人気が同率で決まらないときは入れ替えない
+    return vals[0][1]
+
+
+def relay_with_favorite(nums, race_class, favorite=None):
+    """相手リストと、入れ替えで外れた馬番（入れ替えなしなら None）を返す。"""
+    start, end = relay_range(race_class)
+    relay = list(nums[start - 1:end])
+    if (FAV_SWAP and favorite is not None and relay
+            and str(favorite) in [str(x) for x in nums] and str(favorite) not in [str(x) for x in nums[:end]]):
+        out = relay[-1]
+        relay[-1] = next(x for x in nums if str(x) == str(favorite))
+        return relay, out
+    return relay, None
+
+
+def formation(nums, race_class, favorite=None):
     """予想順位順の馬番リスト nums から 1軸-相手 の三連複を組む。
+    favorite: 1番人気の馬番。予想上位にいなければ相手の最下位と入れ替える（FAV_SWAP）。
 
     Returns: (axis, relay_list, combos, points)
       axis    : 軸馬番（予想1位）
@@ -52,9 +91,8 @@ def formation(nums, race_class):
       combos  : 三連複組み合わせ tuple のリスト（各要素は馬番3つ・昇順）
       points  : 点数
     """
-    start, end = relay_range(race_class)
     axis = nums[0]
-    relay = nums[start - 1:end]
+    relay, _ = relay_with_favorite(nums, race_class, favorite)
     combos = sorted(
         {tuple(sorted((axis, a, b), key=_sort_key)) for a, b in combinations(relay, 2)},
         key=lambda c: tuple(_sort_key(x) for x in c),
