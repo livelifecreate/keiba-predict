@@ -24,6 +24,8 @@ trap 'rmdir "$LOCK"' EXIT
 TODAY=$(date '+%Y-%m-%d')
 
 if [[ "$MODE" == "predict" ]]; then
+  # 能力指数の元データ（race_result）の鮮度確認。古くても予想は止めず、ログに警告を残すだけ（2026-12-14 追加）
+  "$PY" research/next_gen/v55/datafix55.py check-stale || echo "⚠ 能力指数の元データ（race_result）が古いまま予想しています（週次取り込み com.keiba.weekly.update を確認）"
   if [[ "$DAY" == "sat" ]]; then "$PY" -u saturday_predict.py
   elif [[ "$DAY" == "today" ]]; then "$PY" -u weekend_predict.py --dates "$TODAY"
   else "$PY" -u sunday_predict.py; fi
@@ -43,6 +45,27 @@ if git diff --cached --quiet; then
   echo "変更なし（コミットせず）"
 else
   git commit -q -m "$MSG
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>" && echo "コミット: $(git log --oneline -1)"
+  git push origin main && echo "push 完了" || echo "⚠ push 失敗"
+fi
+
+# H7・SPL のメイン予想（HS 運用レイヤー hs_ops/・2026-12-20〜）。本番の案G の記録と push の後に実行するので、失敗しても本番には影響しない
+echo "----- $(date '+%H:%M:%S') H7・SPL（HS-A・HS-B） -----"
+if [[ "$MODE" == "predict" ]]; then
+  "$PY" -u hs_ops/hs_predict.py --date "$TODAY"
+  HSMSG="$TODAY H7・SPL 予想（自動実行）"
+else
+  "$PY" -u hs_ops/hs_score.py --date "$TODAY"
+  HSMSG="$TODAY H7・SPL 結果照合（自動実行）"
+fi
+for P in "results/$TODAY/hs" results/hs_summary.json data/blinker_log.csv; do
+  [[ -e "$P" ]] && git add "$P"
+done
+if git diff --cached --quiet; then
+  echo "HS: 変更なし（コミットせず）"
+else
+  git commit -q -m "$HSMSG
 
 Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>" && echo "コミット: $(git log --oneline -1)"
   git push origin main && echo "push 完了" || echo "⚠ push 失敗"

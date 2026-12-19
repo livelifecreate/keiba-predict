@@ -213,14 +213,52 @@ day_races = [r for r in all_races if r["date"] == sel_date]
 venues = sorted({r["venue"] for r in day_races})
 sel_venues = st.sidebar.multiselect("🏟 会場", venues, default=venues)
 
-sign_options = ["買いサインのみ", "全レース"]
+# H7・SPL のメイン予想（hs_ops/hs_predict.py が results/<日付>/hs/races.json に書く・2026-12-20〜）
+try:
+    import sys as _sys
+    _sys.path.insert(0, str(Path(__file__).parent / "hs_ops"))
+    if str(Path(__file__).parent) not in _sys.path:
+        _sys.path.insert(0, str(Path(__file__).parent))
+    import hs_view
+except Exception:
+    hs_view = None
+
+
+@st.cache_data(ttl=60)
+def load_hs(d: str):
+    f = RESULTS_DIR / d / "hs" / "races.json"
+    if not f.exists():
+        return None
+    try:
+        js = json.loads(f.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    return {"meta": js["meta"], "races": {(r["場"], int(r["R"])): r for r in js["races"]}}
+
+
+hs_day = load_hs(sel_date) if hs_view else None
+
+
+def _hs_of(r):
+    return (hs_day or {}).get("races", {}).get((r["venue"], r["race_num"])) if hs_day else None
+
+
+if hs_day:
+    sign_options = ["HS-A 対象のみ", "全レース", "案G の買いサインのみ（比較用）"]
+else:
+    sign_options = ["買いサインのみ", "全レース"]
 sel_filter = st.sidebar.radio("フィルタ", sign_options, index=0)
 
-filtered = [
-    r for r in day_races
-    if r["venue"] in sel_venues
-    and (sel_filter == "全レース" or r["sign_tag"])
-]
+
+def _keep(r):
+    if sel_filter == "全レース":
+        return True
+    if sel_filter == "HS-A 対象のみ":
+        return bool((_hs_of(r) or {}).get("HS_A"))
+    return bool(r["sign_tag"])
+
+
+filtered = [r for r in day_races if r["venue"] in sel_venues and _keep(r)]
 
 if not filtered:
     st.info("該当レースなし")
@@ -229,7 +267,15 @@ if not filtered:
 st.sidebar.markdown("---")
 st.sidebar.markdown(f"**{len(filtered)} レース**")
 
-labels = [f"{SIGN_LABEL.get(r['sign_tag'], r['sign_tag'] or '⚠')}  {r['label']}" for r in filtered]
+def _label(r):
+    h = _hs_of(r)
+    if h:
+        tag = "🎯HS-A＋◎B" if h.get("HS_B") else ("🎯HS-A" if h.get("HS_A") else "見送り")
+        return f"{tag}  {r['label']}"
+    return f"{SIGN_LABEL.get(r['sign_tag'], r['sign_tag'] or '⚠')}  {r['label']}"
+
+
+labels = [_label(r) for r in filtered]
 sel_idx = st.sidebar.radio("レース選択", range(len(filtered)), format_func=lambda i: labels[i])
 
 race = filtered[sel_idx]
@@ -264,219 +310,238 @@ st.markdown(
     f"<h2 style='margin-bottom:4px'>{race['venue']} {race['race_num']}R　{race['race_name']}{surface_badge}</h2>",
     unsafe_allow_html=True,
 )
-st.markdown(
-    f"<span style='background:{sign_color};color:white;padding:4px 12px;"
-    f"border-radius:6px;font-weight:bold'>{sign_label}</span>"
-    f"&nbsp;&nbsp;<span style='color:#555;font-size:0.9em'>{sign_detail}</span>",
-    unsafe_allow_html=True,
-)
-st.markdown("")
 
-# 当日の馬場傾向（track_bias.py が results/<日付>/track_bias.json に書く・表示のみ）
-_bias_file = RESULTS_DIR / race["date"] / "track_bias.json"
-if _bias_file.exists():
-    try:
-        _bias = json.loads(_bias_file.read_text(encoding="utf-8"))
-    except Exception:
-        _bias = {}
-    _surf = "ダ" if surface_dist.startswith("ダート") else ("芝" if surface_dist.startswith("芝") else "")
-    _mine = (_bias.get("summary") or {}).get(f"{race['venue']}{_surf}")
-    _idx = list((_bias.get("summary") or {}).keys())
-    _lines = _bias.get("lines") or []
-    if _mine:
-        _line = _lines[_idx.index(f"{race['venue']}{_surf}")]
-        st.warning(f"**本日の馬場傾向**（{_bias.get('updated', '')}時点）　{_line}\n\n"
-                   "※当日の確定レースの3着内馬が4角でどこにいたか。順位づけには使っていません。", icon="🏟")
-    if _lines:
-        with st.expander("本日の馬場傾向（全場）"):
-            for _l in _lines:
-                st.text(_l)
+_hs_race = _hs_of(race)
+if _hs_race:
+    tab_main, tab_g0 = st.tabs(["🎯 H7・SPL の予想（メイン）", "案G の予想（比較用）"])
+    with tab_main:
+        st.html(hs_view.render_race(_hs_race, hs_day["meta"]))
+        try:
+            _sum = json.loads((RESULTS_DIR / "hs_summary.json").read_text(encoding="utf-8"))
+        except Exception:
+            _sum = None
+        if _sum and _sum.get("方式"):
+            st.html(hs_view.render_summary(_sum))
+        st.caption(f"記録時刻 {hs_day['meta'].get('記録時刻', '')}・{hs_day['meta'].get('モデル版', '')}")
+    _g0_ctx = tab_g0
+else:
+    import contextlib
+    _g0_ctx = contextlib.nullcontext()
 
-# 馬スコア表
-if not df.empty:
-    # 案D導入後のCSV（総合点列あり）: 順位の根拠は「総合点」。従来の合計スコアは「旧スコア(参考)」として表示
-    if "総合点" in df.columns:
-        df = df.rename(columns={"合計スコア": "旧スコア(参考)"})
-    show_cols = [c for c in ["順位", "馬番", "馬名", "総合点", "能力指数", "合計スコア", "旧スコア(参考)", "旧順位",
-                             "単勝オッズ", "人気", "調教コメント"] if c in df.columns]
-    notes = {str(x["馬番"]): x for x in data.get("horse_notes", [])}
-    if notes:
-        # 強み・弱みがあるCSV: 調教コメントの右に「強み」「弱み」列を置き、セル内で折り返す表にする
-        import html as _html
-
-        def _bullets(text: str, color: str) -> str:
-            items = [t.strip() for t in str(text).split("／") if t.strip() and t.strip() != "—"]
-            if not items:
-                return "<span style='color:#999'>—</span>"
-            return "".join(f"<div style='color:{color};margin:1px 0'>・{_html.escape(t)}</div>" for t in items)
-
-        def _v(r, c):
-            v = r.get(c, "")
-            return "" if str(v) == "nan" else _html.escape(str(v))
-
-        # 横幅を抑えるため列を整理: 旧スコア・旧順位は総合点の下に小さく、単勝と人気は1列に
-        cols = [("順位", "5%"), ("馬番", "5%"), ("馬名", "15%"), ("総合点", "8%"), ("能力", "6%"),
-                ("単勝", "7%"), ("調教", "8%"), ("強み", "25%"), ("弱み", "21%")]
-        head = "".join(f"<th style='padding:6px 6px;text-align:left;width:{w};white-space:nowrap;border-bottom:2px solid #ccc'>{c}</th>" for c, w in cols)
-        body = []
-        for i, (_, r) in enumerate(df.iterrows()):
-            x = notes.get(str(r.get("馬番")), {})
-            score = _v(r, "総合点") or _v(r, "合計スコア")
-            sub = ""
-            if "旧順位" in df.columns:
-                sub = f"<div style='color:#999;font-size:0.8em;font-weight:normal'>旧{_v(r, '旧順位')}位 ({_v(r, '旧スコア(参考)')})</div>"
-            td = "padding:6px 6px;vertical-align:top"
-            cells = (f"<td style='{td}'>{_v(r, '順位')}</td><td style='{td}'>{_v(r, '馬番')}</td>"
-                     f"<td style='{td};font-weight:bold'>{_v(r, '馬名')}"
-                     f"<div style='color:#555;font-size:0.8em;font-weight:normal'>{_html.escape(x.get('脚質', ''))}</div></td>"
-                     f"<td style='{td};font-weight:bold'>{score}{sub}</td>"
-                     f"<td style='{td}'>{_v(r, '能力指数')}</td>"
-                     f"<td style='{td}'>{_v(r, '単勝オッズ')}<div style='color:#666;font-size:0.85em'>{_v(r, '人気')}</div></td>"
-                     f"<td style='{td}'>{_v(r, '調教コメント')}</td>"
-                     f"<td style='{td}'>{_bullets(x.get('強み', ''), '#1a7f37')}</td>"
-                     f"<td style='{td}'>{_bullets(x.get('弱み', ''), '#b3261e')}</td>")
-            bg = "#ffffff" if i % 2 == 0 else "#f7f7f7"
-            body.append(f"<tr style='background:{bg};border-bottom:1px solid #e5e5e5'>{cells}</tr>")
-        st.markdown(
-            "<table style='border-collapse:collapse;width:100%;table-layout:fixed;font-size:0.86em;color:#222;line-height:1.45'>"
-            f"<thead><tr style='background:#eef1f4'>{head}</tr></thead><tbody>{''.join(body)}</tbody></table>",
-            unsafe_allow_html=True,
-        )
-    else:
-        st.dataframe(
-            df[show_cols].set_index("順位"),
-            use_container_width=True,
-            height=min(50 + len(df) * 38, 520),
-        )
-
-# ペース想定（【ペース想定】行と、前に行きそう/後方からの行）は目立つ位置に分けて出す
-_pace_lines = [c for c in data["eval_comments"]
-               if c.startswith(("【ペース想定】", "前に行きそう:", "後方から:"))]
-data["eval_comments"] = [c for c in data["eval_comments"] if c not in _pace_lines]
-if _pace_lines:
-    st.info("\n\n".join(_pace_lines), icon="🏁")
-
-# 軸の参考（axis_hint.py・1番人気が予想2〜3位のとき）
-_axis_lines = [c for c in data["eval_comments"] if c.startswith(("【軸の参考】", "軸を替えるなら:"))]
-data["eval_comments"] = [c for c in data["eval_comments"] if c not in _axis_lines]
-if _axis_lines:
-    st.info("\n\n".join(_axis_lines), icon="🔄")
-
-# 1番人気を案Gが低く見たときの参考買い目（fav_lowrank_hint.py・1番人気が案G6位以下のとき）
-_fav_lines = [c for c in data["eval_comments"] if c.startswith(("【1番人気の参考】", "1・2位から流すなら:"))]
-data["eval_comments"] = [c for c in data["eval_comments"] if c not in _fav_lines]
-if _fav_lines:
-    st.info("\n\n".join(_fav_lines), icon="💡")
-
-# 評価コメント（案D/案Gの明細行は出走表と重複するので畳む）
-_plan_d_lines = [c for c in data["eval_comments"] if c.startswith(("案D", "【案D", "案G", "【案G"))]
-data["eval_comments"] = [c for c in data["eval_comments"] if c not in _plan_d_lines]
-if _plan_d_lines:
-    with st.expander("順位の明細（総合点の内訳）"):
-        for c in _plan_d_lines:
-            st.text(c)
-if data["eval_comments"]:
-    box_color = sign_color
-    comment_html = "".join(f"<li>{c}</li>" for c in data["eval_comments"])
+with _g0_ctx:
     st.markdown(
-        f"<div style='background:{box_color}18;border-left:4px solid {box_color};"
-        f"padding:10px 14px;border-radius:4px;margin:8px 0'>"
-        f"<ul style='margin:0;padding-left:18px;color:#333'>{comment_html}</ul></div>",
+        f"<span style='background:{sign_color};color:white;padding:4px 12px;"
+        f"border-radius:6px;font-weight:bold'>{sign_label}</span>"
+        f"&nbsp;&nbsp;<span style='color:#555;font-size:0.9em'>{sign_detail}</span>",
         unsafe_allow_html=True,
     )
+    st.markdown("")
 
-# 買い目（想定オッズは bet_odds.py が予想時に書き出した results/.../odds_{race_id}.json）
-_odds_file = race["path"].parent / f"odds_{data.get('race_id', '')}.json"
-try:
-    odds_info = json.loads(_odds_file.read_text(encoding="utf-8")) if data.get("race_id") else None
-except Exception:
-    odds_info = None
+    # 当日の馬場傾向（track_bias.py が results/<日付>/track_bias.json に書く・表示のみ）
+    _bias_file = RESULTS_DIR / race["date"] / "track_bias.json"
+    if _bias_file.exists():
+        try:
+            _bias = json.loads(_bias_file.read_text(encoding="utf-8"))
+        except Exception:
+            _bias = {}
+        _surf = "ダ" if surface_dist.startswith("ダート") else ("芝" if surface_dist.startswith("芝") else "")
+        _mine = (_bias.get("summary") or {}).get(f"{race['venue']}{_surf}")
+        _idx = list((_bias.get("summary") or {}).keys())
+        _lines = _bias.get("lines") or []
+        if _mine:
+            _line = _lines[_idx.index(f"{race['venue']}{_surf}")]
+            st.warning(f"**本日の馬場傾向**（{_bias.get('updated', '')}時点）　{_line}\n\n"
+                       "※当日の確定レースの3着内馬が4角でどこにいたか。順位づけには使っていません。", icon="🏟")
+        if _lines:
+            with st.expander("本日の馬場傾向（全場）"):
+                for _l in _lines:
+                    st.text(_l)
 
+    # 馬スコア表
+    if not df.empty:
+        # 案D導入後のCSV（総合点列あり）: 順位の根拠は「総合点」。従来の合計スコアは「旧スコア(参考)」として表示
+        if "総合点" in df.columns:
+            df = df.rename(columns={"合計スコア": "旧スコア(参考)"})
+        show_cols = [c for c in ["順位", "馬番", "馬名", "総合点", "能力指数", "合計スコア", "旧スコア(参考)", "旧順位",
+                                 "単勝オッズ", "人気", "調教コメント"] if c in df.columns]
+        notes = {str(x["馬番"]): x for x in data.get("horse_notes", [])}
+        if notes:
+            # 強み・弱みがあるCSV: 調教コメントの右に「強み」「弱み」列を置き、セル内で折り返す表にする
+            import html as _html
 
-def _fmt(v):
-    return f"{v:.1f}倍" if isinstance(v, (int, float)) else "—"
+            def _bullets(text: str, color: str) -> str:
+                items = [t.strip() for t in str(text).split("／") if t.strip() and t.strip() != "—"]
+                if not items:
+                    return "<span style='color:#999'>—</span>"
+                return "".join(f"<div style='color:{color};margin:1px 0'>・{_html.escape(t)}</div>" for t in items)
 
+            def _v(r, c):
+                v = r.get(c, "")
+                return "" if str(v) == "nan" else _html.escape(str(v))
 
-def _odds_block(title, block, fallback_combos=None):
-    """買い目と、各組み合わせの倍率・想定倍率の範囲を表示"""
-    st.markdown(f"**{title}**")
-    if block and block.get("組み合わせ"):
-        lo, hi, n = block.get("最低"), block.get("最高"), block.get("点数", 0)
+            # 横幅を抑えるため列を整理: 旧スコア・旧順位は総合点の下に小さく、単勝と人気は1列に
+            cols = [("順位", "5%"), ("馬番", "5%"), ("馬名", "15%"), ("総合点", "8%"), ("能力", "6%"),
+                    ("単勝", "7%"), ("調教", "8%"), ("強み", "25%"), ("弱み", "21%")]
+            head = "".join(f"<th style='padding:6px 6px;text-align:left;width:{w};white-space:nowrap;border-bottom:2px solid #ccc'>{c}</th>" for c, w in cols)
+            body = []
+            for i, (_, r) in enumerate(df.iterrows()):
+                x = notes.get(str(r.get("馬番")), {})
+                score = _v(r, "総合点") or _v(r, "合計スコア")
+                sub = ""
+                if "旧順位" in df.columns:
+                    sub = f"<div style='color:#999;font-size:0.8em;font-weight:normal'>旧{_v(r, '旧順位')}位 ({_v(r, '旧スコア(参考)')})</div>"
+                td = "padding:6px 6px;vertical-align:top"
+                cells = (f"<td style='{td}'>{_v(r, '順位')}</td><td style='{td}'>{_v(r, '馬番')}</td>"
+                         f"<td style='{td};font-weight:bold'>{_v(r, '馬名')}"
+                         f"<div style='color:#555;font-size:0.8em;font-weight:normal'>{_html.escape(x.get('脚質', ''))}</div></td>"
+                         f"<td style='{td};font-weight:bold'>{score}{sub}</td>"
+                         f"<td style='{td}'>{_v(r, '能力指数')}</td>"
+                         f"<td style='{td}'>{_v(r, '単勝オッズ')}<div style='color:#666;font-size:0.85em'>{_v(r, '人気')}</div></td>"
+                         f"<td style='{td}'>{_v(r, '調教コメント')}</td>"
+                         f"<td style='{td}'>{_bullets(x.get('強み', ''), '#1a7f37')}</td>"
+                         f"<td style='{td}'>{_bullets(x.get('弱み', ''), '#b3261e')}</td>")
+                bg = "#ffffff" if i % 2 == 0 else "#f7f7f7"
+                body.append(f"<tr style='background:{bg};border-bottom:1px solid #e5e5e5'>{cells}</tr>")
+            st.markdown(
+                "<table style='border-collapse:collapse;width:100%;table-layout:fixed;font-size:0.86em;color:#222;line-height:1.45'>"
+                f"<thead><tr style='background:#eef1f4'>{head}</tr></thead><tbody>{''.join(body)}</tbody></table>",
+                unsafe_allow_html=True,
+            )
+        else:
+            st.dataframe(
+                df[show_cols].set_index("順位"),
+                use_container_width=True,
+                height=min(50 + len(df) * 38, 520),
+            )
+
+    # ペース想定（【ペース想定】行と、前に行きそう/後方からの行）は目立つ位置に分けて出す
+    _pace_lines = [c for c in data["eval_comments"]
+                   if c.startswith(("【ペース想定】", "前に行きそう:", "後方から:"))]
+    data["eval_comments"] = [c for c in data["eval_comments"] if c not in _pace_lines]
+    if _pace_lines:
+        st.info("\n\n".join(_pace_lines), icon="🏁")
+
+    # 軸の参考（axis_hint.py・1番人気が予想2〜3位のとき）
+    _axis_lines = [c for c in data["eval_comments"] if c.startswith(("【軸の参考】", "軸を替えるなら:"))]
+    data["eval_comments"] = [c for c in data["eval_comments"] if c not in _axis_lines]
+    if _axis_lines:
+        st.info("\n\n".join(_axis_lines), icon="🔄")
+
+    # 1番人気を案Gが低く見たときの参考買い目（fav_lowrank_hint.py・1番人気が案G6位以下のとき）
+    _fav_lines = [c for c in data["eval_comments"] if c.startswith(("【1番人気の参考】", "1・2位から流すなら:"))]
+    data["eval_comments"] = [c for c in data["eval_comments"] if c not in _fav_lines]
+    if _fav_lines:
+        st.info("\n\n".join(_fav_lines), icon="💡")
+
+    # 評価コメント（案D/案Gの明細行は出走表と重複するので畳む）
+    _plan_d_lines = [c for c in data["eval_comments"] if c.startswith(("案D", "【案D", "案G", "【案G"))]
+    data["eval_comments"] = [c for c in data["eval_comments"] if c not in _plan_d_lines]
+    if _plan_d_lines:
+        with st.expander("順位の明細（総合点の内訳）"):
+            for c in _plan_d_lines:
+                st.text(c)
+    if data["eval_comments"]:
+        box_color = sign_color
+        comment_html = "".join(f"<li>{c}</li>" for c in data["eval_comments"])
         st.markdown(
-            f"<div style='background:#fff4e0;border-radius:4px;padding:4px 8px;margin:2px 0 6px'>"
-            f"想定倍率 <b>{_fmt(lo)} 〜 {_fmt(hi)}</b>（{n}点）"
-            + (f"<br><span style='color:#c0392b;font-size:0.85em'>当たっても元が取れない（{n}倍未満）: {block.get('トリガミ', 0)}点</span>"
-               if block.get("トリガミ") else "")
-            + "</div>",
+            f"<div style='background:{box_color}18;border-left:4px solid {box_color};"
+            f"padding:10px 14px;border-radius:4px;margin:8px 0'>"
+            f"<ul style='margin:0;padding-left:18px;color:#333'>{comment_html}</ul></div>",
             unsafe_allow_html=True,
         )
-        rows = sorted(block["組み合わせ"], key=lambda r: (r["倍率"] is None, r["倍率"] or 0))
-        st.text("\n".join(f"{r['組']:<9}{_fmt(r['倍率']):>8}" for r in rows))
-    elif fallback_combos:
-        st.caption("オッズ未記録")
-        chunks = [fallback_combos[i:i+6] for i in range(0, len(fallback_combos), 6)]
-        for chunk in chunks:
-            st.text("  ".join(chunk))
+
+    # 買い目（想定オッズは bet_odds.py が予想時に書き出した results/.../odds_{race_id}.json）
+    _odds_file = race["path"].parent / f"odds_{data.get('race_id', '')}.json"
+    try:
+        odds_info = json.loads(_odds_file.read_text(encoding="utf-8")) if data.get("race_id") else None
+    except Exception:
+        odds_info = None
 
 
-if odds_info and odds_info.get("取得時刻"):
-    st.caption(f"倍率は {odds_info['取得時刻'][5:16].replace('-', '/')} 時点（予想時）のオッズ。発走までに変わります。")
+    def _fmt(v):
+        return f"{v:.1f}倍" if isinstance(v, (int, float)) else "—"
 
-col1, col2, col3 = st.columns(3)
 
-with col1:
-    if data["form10_combos"]:
-        h = data["form10_header"]
-        _odds_block("■ 三連複（1軸-相手）", (odds_info or {}).get("三連複1軸"), data["form10_combos"])
-        if h:
-            st.caption("  ".join(h))
-    elif data["formb_combos"]:      # 旧CSV
-        st.markdown("**■ 三連複BOX**")
-        if data["formb_header"]:
-            st.caption("  ".join(data["formb_header"]))
-        chunks = [data["formb_combos"][i:i+6] for i in range(0, len(data["formb_combos"]), 6)]
-        for chunk in chunks:
-            st.text("  ".join(chunk))
+    def _odds_block(title, block, fallback_combos=None):
+        """買い目と、各組み合わせの倍率・想定倍率の範囲を表示"""
+        st.markdown(f"**{title}**")
+        if block and block.get("組み合わせ"):
+            lo, hi, n = block.get("最低"), block.get("最高"), block.get("点数", 0)
+            st.markdown(
+                f"<div style='background:#fff4e0;border-radius:4px;padding:4px 8px;margin:2px 0 6px'>"
+                f"想定倍率 <b>{_fmt(lo)} 〜 {_fmt(hi)}</b>（{n}点）"
+                + (f"<br><span style='color:#c0392b;font-size:0.85em'>当たっても元が取れない（{n}倍未満）: {block.get('トリガミ', 0)}点</span>"
+                   if block.get("トリガミ") else "")
+                + "</div>",
+                unsafe_allow_html=True,
+            )
+            rows = sorted(block["組み合わせ"], key=lambda r: (r["倍率"] is None, r["倍率"] or 0))
+            st.text("\n".join(f"{r['組']:<9}{_fmt(r['倍率']):>8}" for r in rows))
+        elif fallback_combos:
+            st.caption("オッズ未記録")
+            chunks = [fallback_combos[i:i+6] for i in range(0, len(fallback_combos), 6)]
+            for chunk in chunks:
+                st.text("  ".join(chunk))
 
-with col2:
-    # 馬連は買いサインの有無に関係なく常に出す（予想1〜5位のBOX・10点）
-    box = (odds_info or {}).get("馬連5頭BOX")
-    fallback = []
-    if not box and not df.empty and "馬番" in df.columns:
-        top5 = [int(x) for x in df["馬番"].head(5)]
-        fallback = [f"{min(a, b)}-{max(a, b)}" for i, a in enumerate(top5) for b in top5[i + 1:]]
-    if box or fallback:
-        _odds_block("■ 馬連5頭BOX（予想1〜5位）", box, fallback)
-        if odds_info and odds_info.get("馬連1-2") is not None:
-            st.caption(f"参考: 馬連1-2（予想1位×2位）{_fmt(odds_info['馬連1-2'])}")
-    # 1番人気が案G6位以下のときだけ: 参考の馬連1・2位から流し
-    _fav_bet = next((c for c in _fav_lines if c.startswith("1・2位から流すなら:")), "")
-    if _fav_bet:
-        import fav_lowrank_hint
-        _fb = [f"{a}-{b}" for a, b in fav_lowrank_hint.parse_bet(_fav_bet)]
-        _odds_block("💡 参考: 馬連1・2位から流し", (odds_info or {}).get("馬連1・2位流し"), _fb)
 
-with col3:
-    if data["form7_combos"]:
-        h = data["form7_header"]
-        st.markdown(f"**■ 参考:2軸型**")
-        if h:
-            st.caption("  ".join(h))
-        chunks = [data["form7_combos"][i:i+6] for i in range(0, len(data["form7_combos"]), 6)]
-        for chunk in chunks:
-            st.text("  ".join(chunk))
+    if odds_info and odds_info.get("取得時刻"):
+        st.caption(f"倍率は {odds_info['取得時刻'][5:16].replace('-', '/')} 時点（予想時）のオッズ。発走までに変わります。")
 
-# 加点・減点詳細（展開式）
-if not df.empty and "加点内訳" in df.columns:
-    with st.expander("加点・減点詳細"):
-        detail_cols = [c for c in ["馬番", "馬名", "合計スコア", "旧スコア(参考)", "加点内訳", "減点内訳"] if c in df.columns]
-        st.dataframe(df[detail_cols].set_index("馬番"), use_container_width=True)
+    col1, col2, col3 = st.columns(3)
 
-# ── HTML レースレポート ────────────────────────────────────────────────────────
-report_dir   = RESULTS_DIR / race["date"] / race["venue"]
-report_files = sorted(report_dir.glob(f"report_{race['race_num']}R_*.html"))
-if report_files:
-    st.markdown("---")
-    with st.expander("📊 詳細レースレポート（採点・調教・展開分析・バックテスト収支）", expanded=False):
-        html_content = report_files[0].read_text(encoding="utf-8")
-        components.html(html_content, height=1600, scrolling=True)
+    with col1:
+        if data["form10_combos"]:
+            h = data["form10_header"]
+            _odds_block("■ 三連複（1軸-相手）", (odds_info or {}).get("三連複1軸"), data["form10_combos"])
+            if h:
+                st.caption("  ".join(h))
+        elif data["formb_combos"]:      # 旧CSV
+            st.markdown("**■ 三連複BOX**")
+            if data["formb_header"]:
+                st.caption("  ".join(data["formb_header"]))
+            chunks = [data["formb_combos"][i:i+6] for i in range(0, len(data["formb_combos"]), 6)]
+            for chunk in chunks:
+                st.text("  ".join(chunk))
+
+    with col2:
+        # 馬連は買いサインの有無に関係なく常に出す（予想1〜5位のBOX・10点）
+        box = (odds_info or {}).get("馬連5頭BOX")
+        fallback = []
+        if not box and not df.empty and "馬番" in df.columns:
+            top5 = [int(x) for x in df["馬番"].head(5)]
+            fallback = [f"{min(a, b)}-{max(a, b)}" for i, a in enumerate(top5) for b in top5[i + 1:]]
+        if box or fallback:
+            _odds_block("■ 馬連5頭BOX（予想1〜5位）", box, fallback)
+            if odds_info and odds_info.get("馬連1-2") is not None:
+                st.caption(f"参考: 馬連1-2（予想1位×2位）{_fmt(odds_info['馬連1-2'])}")
+        # 1番人気が案G6位以下のときだけ: 参考の馬連1・2位から流し
+        _fav_bet = next((c for c in _fav_lines if c.startswith("1・2位から流すなら:")), "")
+        if _fav_bet:
+            import fav_lowrank_hint
+            _fb = [f"{a}-{b}" for a, b in fav_lowrank_hint.parse_bet(_fav_bet)]
+            _odds_block("💡 参考: 馬連1・2位から流し", (odds_info or {}).get("馬連1・2位流し"), _fb)
+
+    with col3:
+        if data["form7_combos"]:
+            h = data["form7_header"]
+            st.markdown(f"**■ 参考:2軸型**")
+            if h:
+                st.caption("  ".join(h))
+            chunks = [data["form7_combos"][i:i+6] for i in range(0, len(data["form7_combos"]), 6)]
+            for chunk in chunks:
+                st.text("  ".join(chunk))
+
+    # 加点・減点詳細（展開式）
+    if not df.empty and "加点内訳" in df.columns:
+        with st.expander("加点・減点詳細"):
+            detail_cols = [c for c in ["馬番", "馬名", "合計スコア", "旧スコア(参考)", "加点内訳", "減点内訳"] if c in df.columns]
+            st.dataframe(df[detail_cols].set_index("馬番"), use_container_width=True)
+
+    # ── HTML レースレポート ────────────────────────────────────────────────────────
+    report_dir   = RESULTS_DIR / race["date"] / race["venue"]
+    report_files = sorted(report_dir.glob(f"report_{race['race_num']}R_*.html"))
+    if report_files:
+        st.markdown("---")
+        with st.expander("📊 詳細レースレポート（採点・調教・展開分析・バックテスト収支）", expanded=False):
+            html_content = report_files[0].read_text(encoding="utf-8")
+            components.html(html_content, height=1600, scrolling=True)
