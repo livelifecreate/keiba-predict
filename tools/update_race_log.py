@@ -17,7 +17,7 @@ LOG = BASE / "RACE_LOG.md"
 
 def load_races(day: str):
     out = []
-    for p in sorted(glob.glob(str(BASE / "results" / day / "*" / "*.csv"))):
+    for p in sorted(glob.glob(str(BASE / "results" / day / "*" / "score_*.csv"))):
         rows = [r for r in csv.reader(open(p, encoding="utf-8-sig"))]
         if not rows:
             continue
