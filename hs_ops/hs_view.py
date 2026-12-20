@@ -38,6 +38,28 @@ CSS = """
 .hs h4{margin:4px 0 6px;font-size:15px}
 .hs .scroll{overflow-x:auto}
 .hs .scroll{max-width:100%}
+.hs .sp{display:none}
+.hs .hc{border:1px solid #d0d7de;border-radius:8px;padding:8px 10px;margin:6px 0}
+.hs .hc.ax{background:#eaf5ff;border-color:#8cc4ff}
+.hs .hc.pt{background:#f5faff}
+.hs .hc .l1{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.hs .hc .rk{font-weight:700;font-size:16px}
+.hs .hc .nm2{font-weight:700;font-size:15px}
+.hs .hc .l2{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;color:#1f2328;margin:4px 0}
+.hs .hc .l2 span b{font-weight:700}
+@media (max-width:700px){
+ .hs{font-size:13px}
+ .hs .pc{display:none}
+ .hs .sp{display:block}
+ .hs .v{font-size:14px}
+ .hs .card{padding:8px}
+ .hs table.tk th:nth-child(2),.hs table.tk td:nth-child(2),.hs table.tk th:nth-child(5),.hs table.tk td:nth-child(5),
+ .hs table.tk th:nth-child(7),.hs table.tk td:nth-child(7),.hs table.tk th:nth-child(9),.hs table.tk td:nth-child(9){display:none}
+ .hs table.sm th:nth-child(6),.hs table.sm td:nth-child(6),.hs table.sm th:nth-child(7),.hs table.sm td:nth-child(7),
+ .hs table.sm th:nth-child(9),.hs table.sm td:nth-child(9),.hs table.sm th:nth-child(10),.hs table.sm td:nth-child(10){display:none}
+ .hs table.rc th:nth-child(3),.hs table.rc td:nth-child(3),.hs table.rc th:nth-child(6),.hs table.rc td:nth-child(6),
+ .hs table.rc th:nth-child(7),.hs table.rc td:nth-child(7),.hs table.rc th:nth-child(n+10),.hs table.rc td:nth-child(n+10){display:none}
+}
 </style>"""
 
 
@@ -107,7 +129,7 @@ def render_race(r, meta=None, extra=None):
     o.append(render_info(extra))
 
     # 買い目
-    o.append("<div class='card'><h4>三連複1軸6点（H7 1位軸 - 2〜5位）各100円</h4><div class='scroll'><table><tr>"
+    o.append("<div class='card'><h4>三連複1軸6点（H7 1位軸 - 2〜5位）各100円</h4><div class='scroll'><table class='tk'><tr>"
              "<th>組（馬番）</th><th>H7順位</th><th>オッズ</th><th>100円の払戻</th><th>HS-A</th><th>HS-B</th><th>P1と共通</th><th>トリガミ</th><th>推定的中確率</th></tr>")
     for t in r["買い目"]:
         tg = []
@@ -128,7 +150,7 @@ def render_race(r, meta=None, extra=None):
         return (f"<tr><td><b>{name}</b>{'' if on else '<br><span class=note>（見送り）</span>'}</td><td class='n'>{s['点数']}点</td><td class='n'>{yen(s['投資'])}</td>"
                 f"<td class='n'>{yen(s['最低払戻'])}</td><td class='n'>{yen(s['最高払戻'])}</td><td class='n'>{pct(s['最低ROI'], 0)}</td><td class='n'>{pct(s['最高ROI'], 0)}</td>"
                 f"<td class='n'>{pct(s['推定的中率'])}</td><td class='n'>{pct(ev, 0) if ev is not None else '算出不可'}</td><td>{e(s['オッズ取得時刻'][5:16]) if s['オッズ取得時刻'] else '—'}</td></tr>")
-    o.append("<div class='card'><h4>HS-A・HS-B の買い目の集計（オッズは記録時点の発売中オッズ）</h4><div class='scroll'><table><tr><th>方式</th><th>点数</th><th>投資額</th>"
+    o.append("<div class='card'><h4>HS-A・HS-B の買い目の集計（オッズは記録時点の発売中オッズ）</h4><div class='scroll'><table class='sm'><tr><th>方式</th><th>点数</th><th>投資額</th>"
              "<th>最低払戻</th><th>最高払戻</th><th>的中時の最低ROI</th><th>的中時の最高ROI</th><th>推定的中率</th><th>推定期待ROI</th><th>オッズ取得</th></tr>"
              + row("HS-A（的中率重視）", r["集計_HS_A"], r["HS_A"]) + row("HS-B（回収率重視）", r["集計_HS_B"], r["HS_B"]) + "</table></div>"
              "<div class='warn'>推定的中率・推定期待ROI は当日のモデル推定。過去の検証では「確率×オッズ」の期待ROIは実績より高く出ており（第3次: 推定186%・実績109%）、"
@@ -144,8 +166,9 @@ def render_race(r, meta=None, extra=None):
     # 全頭ランキング（列をまとめて画面幅に収める）
     cols = [("順位", "4%"), ("馬番", "4%"), ("馬名", "12%"), ("能力", "5%"), ("H7 軸/相手", "7%"), ("SPL 勝/連/3内", "9%"),
             ("P1/G0", "5%"), ("人気", "6%"), ("調教", "7%"), ("強み", "21%"), ("弱み・注目", "20%")]
-    o.append("<div class='card'><h4>全頭ランキング（H7 の最終順位）</h4><div class='scroll'><table class='fix'><tr>"
+    o.append("<div class='card'><h4>全頭ランキング（H7 の最終順位）</h4><div class='scroll pc'><table class='fix'><tr>"
              + "".join(f"<th style='width:{w}'>{c}</th>" for c, w in cols) + "</tr>")
+    cards = []
     for h in r["horses"]:
         cl = "ax" if h["H7順位"] == 1 else ("pt" if h["H7順位"] <= 5 else "")
         nt = notes.get(str(h["馬番"])) or {}
@@ -161,7 +184,12 @@ def render_race(r, meta=None, extra=None):
                  f"<td class='n'>{h['P1順位']}<div class='sub'>G0 {h['G0順位']}</div></td>"
                  f"<td class='n'>{odds(h['単勝オッズ'])}<div class='sub'>{ninki}</div></td><td>{e(h['調教'])}</td>"
                  f"<td>{bl(nt.get('強み'), 'good')}</td><td>{att}{bl(nt.get('弱み'), 'bad')}{det}</td></tr>")
-    o.append("</table></div><div class='note'>青 = 軸（H7 1位）、薄い青 = 相手（2〜5位）。H7 は上が軸点・下が相手点（レース内の偏差・0が平均）。"
+        cards.append(f"<div class='hc {cl}'><div class='l1'><span class='rk'>{h['H7順位']}位</span><span class='nm2'>{h['馬番']} {e(h['馬名'])}</span>"
+                     f"<span class='sub'>{odds(h['単勝オッズ'])}・{ninki}</span>" + (f"<span class='sub'>{e(nt.get('脚質'))}</span>" if nt.get("脚質") else "") + "</div>"
+                     f"<div class='l2'><span>勝率 <b>{pct(h['SPL勝率'])}</b></span><span>連対 {pct(h['SPL連対率'])}</span><span>3着内 {pct(h['SPL3着内率'])}</span>"
+                     f"<span>能力 {ab}</span><span>P1 {h['P1順位']}位</span><span>G0 {h['G0順位']}位</span><span>調教 {e(h['調教'])}</span></div>"
+                     f"{bl(nt.get('強み'), 'good')}{att}{bl(nt.get('弱み'), 'bad')}{det}</div>")
+    o.append("</table></div><div class='sp'>" + "".join(cards) + "</div><div class='note'>青 = 軸（H7 1位）、薄い青 = 相手（2〜5位）。H7 は上が軸点・下が相手点（レース内の偏差・0が平均）。"
              "SPL は上が勝率・下が連対率・3着内率。P1/G0 = 予測人気の順位／本番の案G の順位。人気・オッズは記録時点の発売中オッズ。"
              "強み・弱み（本番の案G の CSV）と注目の条件変更（赤字）は表示だけで、点数・順位・買い目には使っていません。</div></div>")
 
@@ -179,7 +207,7 @@ def render_race(r, meta=None, extra=None):
 def render_summary(S):
     """これまでの記録（hs_score.py が results/hs_summary.json に書く）"""
     if not S or not S.get("方式"): return ""
-    o = [f"<div class='card'><h4>これまでの記録（{e(S.get('期間', ''))}・各100円・予想時点で固定した買い目）</h4><div class='scroll'><table><tr><th>方式</th><th>対象R</th><th>見送りR</th>"
+    o = [f"<div class='card'><h4>これまでの記録（{e(S.get('期間', ''))}・各100円・予想時点で固定した買い目）</h4><div class='scroll'><table class='rc'><tr><th>方式</th><th>対象R</th><th>見送りR</th>"
          "<th>的中R</th><th>的中率</th><th>投資</th><th>払戻</th><th>収支</th><th>ROI</th><th>最大連敗</th><th>最大ドローダウン</th><th>上位1件除外ROI</th><th>上位3件除外ROI</th><th>トリガミ率</th></tr>"]
     for m in S["方式"]:
         x = S["方式"][m]
