@@ -71,6 +71,7 @@ def parse_csv(path: Path) -> dict:
     horse_notes = []
     race_surface_dist = ""
     race_id = ""
+    race_track = ""
     section = "horses"
 
     for line in lines:
@@ -86,6 +87,7 @@ def parse_csv(path: Path) -> dict:
         elif parts[0] == "■レース情報":
             race_surface_dist = parts[1] if len(parts) > 1 else ""
             race_id = parts[2] if len(parts) > 2 else ""
+            race_track = parts[3] if len(parts) > 3 else ""
             section = "raceinfo"
         elif parts[0] == "■評価コメント":
             eval_comments = []
@@ -138,6 +140,7 @@ def parse_csv(path: Path) -> dict:
         "horse_notes": horse_notes,
         "race_surface_dist": race_surface_dist,
         "race_id": race_id,
+        "race_track": race_track,
         "formb_header": formb_header,
         "formb_combos": formb_combos,
         "form10_header": form10_header,
@@ -315,7 +318,22 @@ _hs_race = _hs_of(race)
 if _hs_race:
     tab_main, tab_g0 = st.tabs(["🎯 H7・SPL の予想（メイン）", "案G の予想（比較用）"])
     with tab_main:
-        st.html(hs_view.render_race(_hs_race, hs_day["meta"]))
+        # 本番CSVの表示専用の情報（馬場・ペース想定・馬場傾向・強み弱み・案G の注記）を H7 の画面にも出す
+        _ec = data.get("eval_comments", [])
+        _pace = [c for c in _ec if c.lstrip("　 ").startswith(("【ペース想定】", "前に行きそう:", "後方から:"))]
+        _g0n = [c for c in _ec if c not in _pace and not c.startswith(("案D", "【案D", "案G", "【案G"))]
+        _bias_line = ""
+        try:
+            _bj = json.loads((RESULTS_DIR / race["date"] / "track_bias.json").read_text(encoding="utf-8"))
+            _sf = "ダ" if surface_dist.startswith("ダート") else ("芝" if surface_dist.startswith("芝") else "")
+            _keys = list((_bj.get("summary") or {}).keys())
+            if f"{race['venue']}{_sf}" in _keys:
+                _bias_line = f"{(_bj.get('lines') or [])[_keys.index(race['venue'] + _sf)]}（{_bj.get('updated', '')}時点）"
+        except Exception:
+            pass
+        _extra = {"馬場": data.get("race_track", ""), "ペース": _pace, "馬場傾向": _bias_line, "案G注記": _g0n,
+                  "強み弱み": {str(x["馬番"]): x for x in data.get("horse_notes", [])}}
+        st.html(hs_view.render_race(_hs_race, hs_day["meta"], _extra))
         try:
             _sum = json.loads((RESULTS_DIR / "hs_summary.json").read_text(encoding="utf-8"))
         except Exception:

@@ -18,8 +18,14 @@ CSS = """
 .hs .off{background:#f6f8fa;color:#59636e;border:1px solid #d0d7de}
 .hs .bon{background:#fff1d6;color:#7d4e00;border:1px solid #d4a72c}
 .hs table{border-collapse:collapse;width:100%;font-size:13px}
-.hs th{background:#f6f8fa;text-align:left;padding:5px 6px;border-bottom:2px solid #d0d7de;white-space:nowrap;font-weight:600}
-.hs td{padding:5px 6px;border-bottom:1px solid #eaeef2;vertical-align:top}
+.hs th{background:#f6f8fa;text-align:left;padding:5px 4px;border-bottom:2px solid #d0d7de;font-weight:600;font-size:12px}
+.hs td{padding:5px 4px;border-bottom:1px solid #eaeef2;vertical-align:top;overflow-wrap:anywhere}
+.hs table.fix{table-layout:fixed}
+.hs .sub{color:#59636e;font-size:11px;font-weight:normal}
+.hs .good{color:#1a7f37;font-size:12px}
+.hs .bad{color:#b3261e;font-size:12px}
+.hs .info{background:#eef6ff;border:1px solid #b6d7ff}
+.hs details summary{cursor:pointer;color:#0b5cad;font-size:13px}
 .hs td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .hs tr.ax td{background:#eaf5ff}
 .hs tr.pt td{background:#f5faff}
@@ -31,7 +37,7 @@ CSS = """
 .hs .det{color:#59636e;font-size:11px}
 .hs h4{margin:4px 0 6px;font-size:15px}
 .hs .scroll{overflow-x:auto}
-.hs td.nm{white-space:nowrap}
+.hs .scroll{max-width:100%}
 </style>"""
 
 
@@ -56,9 +62,27 @@ def badge(on, txt_on, txt_off, cls_on="on"):
     return f"<span class='badge {cls_on if on else 'off'}'>{e(txt_on if on else txt_off)}</span>"
 
 
-def render_race(r, meta=None):
-    """1レース分（最上部の要約・買い目・HS-A/HS-B の集計・全頭ランキング・参考）"""
+def render_info(x):
+    """当日の情報（本番CSVの馬場・ペース想定・馬場傾向・案G の注記）。表示だけで点数・順位・買い目には使わない"""
+    if not x: return ""
+    o = ["<div class='card info'><h4>当日の情報（表示のみ）</h4>"]
+    if x.get("馬場"): o.append(f"<div><b>馬場</b>: {e(x['馬場'])}（JRA 出馬表・予想時点）</div>")
+    else: o.append("<div><b>馬場</b>: 予想時点で取得できず</div>")
+    for l in x.get("ペース") or []: o.append(f"<div>{e(l.strip())}</div>")
+    if x.get("馬場傾向"): o.append(f"<div><b>本日の馬場傾向</b>: {e(x['馬場傾向'])}</div>")
+    if x.get("案G注記"):
+        o.append("<details style='margin-top:4px'><summary>案G の注記（軸の参考など・案G の順位が基準）</summary><ul style='margin:4px 0;padding-left:18px'>"
+                 + "".join(f"<li class='note'>{e(c)}</li>" for c in x["案G注記"]) + "</ul></details>")
+    o.append("</div>")
+    return "".join(o)
+
+
+def render_race(r, meta=None, extra=None):
+    """1レース分（最上部の要約・当日の情報・買い目・HS-A/HS-B の集計・全頭ランキング・参考）。
+    extra = 本番CSVから読んだ表示専用の情報（馬場・ペース・強み弱み）。無ければ出さない"""
     o = []
+    extra = extra or {}
+    notes = extra.get("強み弱み") or {}
     if meta and meta.get("テスト"):
         o.append(f"<div class='card' style='border-color:#d4a72c;background:#fff8e6'>{e(meta.get('注'))}</div>")
     st = f"{r['場']}{r['R']}R {r['レース名']}（{r['芝ダ']}{r['距離']}m・{r['クラス']}・予想時点{r['予想時点頭数']}頭）"
@@ -80,6 +104,7 @@ def render_race(r, meta=None):
              f"<div><span class='k'>相手4頭の捕捉率（軸が3着内のとき）</span><br><span class='v'>{pct(r['相手捕捉率'])}</span></div>"
              f"<div><span class='k'>三連複6点の推定的中率</span><br><span class='v'>{pct(r['六点推定的中率'])}</span></div></div>")
     o.append("<div class='warn' style='margin-top:4px'>※確率はすべて当日のモデル（SPL）の推定値。検証済みの実績ではありません。</div></div>")
+    o.append(render_info(extra))
 
     # 買い目
     o.append("<div class='card'><h4>三連複1軸6点（H7 1位軸 - 2〜5位）各100円</h4><div class='scroll'><table><tr>"
@@ -116,22 +141,29 @@ def render_race(r, meta=None):
                  f"<span class='warn'>{e(v['注意'])}</span></div>")
     o.append("</div>")
 
-    # 全頭ランキング
-    o.append("<div class='card'><h4>全頭ランキング（H7 の最終順位）</h4><div class='scroll'><table><tr><th>H7順位</th><th>馬番</th><th>馬名</th><th>能力指数v3</th>"
-             "<th>H7軸点</th><th>H7相手点</th><th>SPL勝率</th><th>SPL連対率</th><th>SPL3着内率</th><th>P1順位</th><th>G0順位</th><th>単勝人気</th><th>単勝オッズ</th>"
-             "<th>調教評価</th><th>注目の条件変更</th></tr>")
+    # 全頭ランキング（列をまとめて画面幅に収める）
+    cols = [("順位", "4%"), ("馬番", "4%"), ("馬名", "12%"), ("能力", "5%"), ("H7 軸/相手", "7%"), ("SPL 勝/連/3内", "9%"),
+            ("P1/G0", "5%"), ("人気", "6%"), ("調教", "7%"), ("強み", "21%"), ("弱み・注目", "20%")]
+    o.append("<div class='card'><h4>全頭ランキング（H7 の最終順位）</h4><div class='scroll'><table class='fix'><tr>"
+             + "".join(f"<th style='width:{w}'>{c}</th>" for c, w in cols) + "</tr>")
     for h in r["horses"]:
         cl = "ax" if h["H7順位"] == 1 else ("pt" if h["H7順位"] <= 5 else "")
-        det = f"<div class='det'>詳細: {e(h['注目詳細'])}</div>" if h["注目詳細"] else ""
+        nt = notes.get(str(h["馬番"])) or {}
+        def bl(t, c): return "".join(f"<div class='{c}'>・{e(z.strip())}</div>" for z in str(t or "").split("／") if z.strip() and z.strip() != "—")
+        att = f"<div class='att'>{e(h['注目'])}</div>" if h["注目"] else ""
+        det = f"<div class='det'>{e(h['注目詳細'])}</div>" if h["注目詳細"] else ""
         ab = "—" if h["能力指数v3"] is None else f"{h['能力指数v3']:.1f}"
-        o.append(f"<tr class='{cl}'><td class='n'><b>{h['H7順位']}</b></td><td class='n'>{h['馬番']}</td><td class='nm'><b>{e(h['馬名'])}</b></td>"
-                 f"<td class='n'>{ab}</td>"
-                 f"<td class='n'>{h['H7軸点']:+.2f}</td><td class='n'>{h['H7相手点']:+.2f}</td><td class='n'>{pct(h['SPL勝率'])}</td><td class='n'>{pct(h['SPL連対率'])}</td>"
-                 f"<td class='n'>{pct(h['SPL3着内率'])}</td><td class='n'>{h['P1順位']}</td><td class='n'>{h['G0順位']}</td>"
-                 f"<td class='n'>{'—' if h['単勝人気'] is None else h['単勝人気']}</td><td class='n'>{odds(h['単勝オッズ'])}</td><td>{e(h['調教'])}</td>"
-                 f"<td><span class='att'>{e(h['注目'])}</span>{det}</td></tr>")
-    o.append("</table></div><div class='note'>青 = 軸（H7 1位）、薄い青 = 相手（2〜5位）。H7軸点・相手点はレース内の偏差（0が平均）。"
-             "単勝人気・オッズは記録時点の発売中オッズ。注目の条件変更は表示だけで、点数・順位・買い目には使っていません（「通算成績上で初」は手元の成績表の範囲での初）。</div></div>")
+        ninki = "—" if h["単勝人気"] is None else f"{h['単勝人気']}人気"
+        o.append(f"<tr class='{cl}'><td class='n'><b>{h['H7順位']}</b></td><td class='n'>{h['馬番']}</td>"
+                 f"<td><b>{e(h['馬名'])}</b>" + (f"<div class='sub'>{e(nt.get('脚質'))}</div>" if nt.get("脚質") else "") + "</td>"
+                 f"<td class='n'>{ab}</td><td class='n'>{h['H7軸点']:+.2f}<div class='sub'>{h['H7相手点']:+.2f}</div></td>"
+                 f"<td class='n'>{pct(h['SPL勝率'])}<div class='sub'>{pct(h['SPL連対率'])}・{pct(h['SPL3着内率'], 0)}</div></td>"
+                 f"<td class='n'>{h['P1順位']}<div class='sub'>G0 {h['G0順位']}</div></td>"
+                 f"<td class='n'>{odds(h['単勝オッズ'])}<div class='sub'>{ninki}</div></td><td>{e(h['調教'])}</td>"
+                 f"<td>{bl(nt.get('強み'), 'good')}</td><td>{att}{bl(nt.get('弱み'), 'bad')}{det}</td></tr>")
+    o.append("</table></div><div class='note'>青 = 軸（H7 1位）、薄い青 = 相手（2〜5位）。H7 は上が軸点・下が相手点（レース内の偏差・0が平均）。"
+             "SPL は上が勝率・下が連対率・3着内率。P1/G0 = 予測人気の順位／本番の案G の順位。人気・オッズは記録時点の発売中オッズ。"
+             "強み・弱み（本番の案G の CSV）と注目の条件変更（赤字）は表示だけで、点数・順位・買い目には使っていません。</div></div>")
 
     # 参考
     ref = r["参考"]
