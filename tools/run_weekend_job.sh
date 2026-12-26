@@ -70,4 +70,25 @@ else
 Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>" && echo "コミット: $(git log --oneline -1)"
   git push origin main && echo "push 完了" || echo "⚠ push 失敗"
 fi
+
+# SIM1（展開予測・評価 S/A/B）。H7・SPL の記録と push の後に別プログラムで実行するので、失敗しても H7・SPL には影響しない（2026-12-27〜）
+echo "----- $(date '+%H:%M:%S') SIM1（展開予測） -----"
+if [[ "$MODE" == "predict" ]]; then
+  "$PY" -u hs_ops/sim1_predict.py --date "$TODAY"
+  S1MSG="$TODAY SIM1 展開予想（自動実行）"
+else
+  "$PY" -u hs_ops/sim1_score.py --date "$TODAY"
+  S1MSG="$TODAY SIM1 結果照合（自動実行）"
+fi
+for P in "results/$TODAY/sim1" results/sim1_summary.json; do
+  [[ -e "$P" ]] && git add "$P"
+done
+if git diff --cached --quiet; then
+  echo "SIM1: 変更なし（コミットせず）"
+else
+  git commit -q -m "$S1MSG
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>" && echo "コミット: $(git log --oneline -1)"
+  git push origin main && echo "push 完了" || echo "⚠ push 失敗"
+fi
 echo "===== $(date '+%Y-%m-%d %H:%M:%S') 終了 ====="

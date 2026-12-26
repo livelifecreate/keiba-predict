@@ -179,6 +179,12 @@ def main():
     H = X[["rid", "num", "horse", "hid", "s:G0", "s:G2-B", "s:P1", "s:P3n", "s:T3", "s:W3", "ax:H7", "pt:H7", "p1:SPL", "pt2:SPL", "pt3:SPL",
            "G0順位", "P1順位", "朝オッズ", "朝人気"]]
     H.to_csv(out / "horses.csv", index=False, encoding="utf-8-sig")
+    try:    # SIM1（別プログラム sim1_predict.py）が読む入力。H7・SPL の予想には使わない
+        keep = [c for c in ("rid", "dt", "st", "venue", "surf", "dist", "cls", "race", "cond", "track", "num", "frame", "horse", "hid", "jockey",
+                            "sex", "age", "carried", "ax:H7", "pt:H7", "p1:SPL", "pt2:SPL", "pt3:SPL", "朝オッズ", "朝人気", "G0順位", "P1順位") if c in X]
+        X[keep].to_csv(out / "sim1_input.csv", index=False, encoding="utf-8-sig")
+    except Exception as e:
+        print(f"  SIM1 用の入力を保存できず（H7・SPL には影響なし）: {e}")
     rec = []
     for r in races:
         for m, cs in r["記録"].items():

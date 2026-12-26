@@ -241,21 +241,48 @@ def load_hs(d: str):
 
 hs_day = load_hs(sel_date) if hs_view else None
 
+# SIM1（展開予測・評価 S/A/B）。hs_ops/sim1_predict.py が results/<日付>/sim1/races.json に書く（2026-12-27〜）。無ければ従来どおり
+try:
+    import sim1_view
+except Exception:
+    sim1_view = None
+
+
+@st.cache_data(ttl=60)
+def load_sim1(d: str):
+    f = RESULTS_DIR / d / "sim1" / "races.json"
+    if not f.exists():
+        return None
+    try:
+        js = json.loads(f.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    return {"raw": js, "races": {(r["場"], int(r["R"])): r for r in js["races"]}}
+
+
+s1_day = load_sim1(sel_date) if sim1_view else None
+
+
+def _s1_of(r):
+    return (s1_day or {}).get("races", {}).get((r["venue"], r["race_num"])) if s1_day else None
+
 
 def _hs_of(r):
     return (hs_day or {}).get("races", {}).get((r["venue"], r["race_num"])) if hs_day else None
 
 
 if hs_day:
-    sign_options = ["HS-A 対象のみ", "全レース", "案G の買いサインのみ（比較用）"]
+    sign_options = (["評価S のみ"] if s1_day else []) + ["HS-A 対象のみ", "全レース", "案G の買いサインのみ（比較用）"]
 else:
     sign_options = ["買いサインのみ", "全レース"]
-sel_filter = st.sidebar.radio("フィルタ", sign_options, index=0)
+sel_filter = st.sidebar.radio("フィルタ", sign_options, index=1 if s1_day else 0)
 
 
 def _keep(r):
     if sel_filter == "全レース":
         return True
+    if sel_filter == "評価S のみ":
+        return (_s1_of(r) or {}).get("評価") == "S"
     if sel_filter == "HS-A 対象のみ":
         return bool((_hs_of(r) or {}).get("HS_A"))
     return bool(r["sign_tag"])
@@ -274,7 +301,8 @@ def _label(r):
     h = _hs_of(r)
     if h:
         tag = "🎯HS-A＋◎B" if h.get("HS_B") else ("🎯HS-A" if h.get("HS_A") else "見送り")
-        return f"{tag}  {r['label']}"
+        g = (_s1_of(r) or {}).get("評価")
+        return f"{('[' + g + '] ') if g else ''}{tag}  {r['label']}"
     return f"{SIGN_LABEL.get(r['sign_tag'], r['sign_tag'] or '⚠')}  {r['label']}"
 
 
@@ -285,6 +313,10 @@ race = filtered[sel_idx]
 
 
 # ── メイン画面 ────────────────────────────────────────────────────────────────
+
+if s1_day:
+    with st.expander(f"📋 {sel_date} の一覧（評価 S/A/B・H7 の軸・SPL 1位・SIM1 1位・ペース・波乱度）", expanded=False):
+        st.html(sim1_view.render_day(s1_day["raw"]))
 
 data = parse_csv(race["path"])
 df   = data["df"]
@@ -316,7 +348,15 @@ st.markdown(
 
 _hs_race = _hs_of(race)
 if _hs_race:
-    tab_main, tab_g0 = st.tabs(["🎯 H7・SPL の予想（メイン）", "案G の予想（比較用）"])
+    _s1_race = _s1_of(race)
+    if _s1_race:
+        tab_main, tab_s1, tab_g0 = st.tabs(["🎯 H7・SPL の予想（メイン）", f"🧭 展開・評価 {_s1_race.get('評価', '')}（SIM1）", "案G の予想（比較用）"])
+        with tab_s1:
+            st.html(sim1_view.render_race(_s1_race))
+            st.caption(f"SIM1 作成 {s1_day['raw']['meta'].get('作成時刻', '')}・{s1_day['raw']['meta'].get('モデル版', '')}"
+                       + (f"・{s1_day['raw']['meta'].get('注')}" if s1_day['raw']['meta'].get('注') else ""))
+    else:
+        tab_main, tab_g0 = st.tabs(["🎯 H7・SPL の予想（メイン）", "案G の予想（比較用）"])
     with tab_main:
         # 本番CSVの表示専用の情報（馬場・ペース想定・馬場傾向・強み弱み・案G の注記）を H7 の画面にも出す
         _ec = data.get("eval_comments", [])
