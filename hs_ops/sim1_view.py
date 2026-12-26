@@ -4,10 +4,12 @@ import html as _h
 import json
 from pathlib import Path
 
+import elim as EL
+
 BASE = Path(__file__).resolve().parent.parent
 
 CSS = """
-.s1{--bg:#fff;--fg:#1d1d1f;--mut:#6b6b70;--ln:#e3e3e6;--card:#f7f7f8;--s:#0b6e4f;--sbg:#e3f4ec;--a:#1f5fa8;--abg:#e6eefa;--b:#6b6b70;--bbg:#eeeeef;
+.s1{--eA:#b42318;--eAbg:#fde8e6;--eB:#b54708;--eBbg:#fef0e1;--eC:#8a6d00;--eCbg:#fdf6d3;--bg:#fff;--fg:#1d1d1f;--mut:#6b6b70;--ln:#e3e3e6;--card:#f7f7f8;--s:#0b6e4f;--sbg:#e3f4ec;--a:#1f5fa8;--abg:#e6eefa;--b:#6b6b70;--bbg:#eeeeef;
  --hold:#8a5a00;--holdbg:#fbf0da;--warn:#a33a1a;--good:#0b6e4f;font:14px/1.55 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;color:var(--fg);background:var(--bg)}
 .s1 h2{font-size:18px;margin:18px 0 6px}.s1 h3{font-size:15px;margin:14px 0 4px}.s1 .mut{color:var(--mut);font-size:12px}
 .s1 .card{background:var(--card);border:1px solid var(--ln);border-radius:8px;padding:10px 12px;margin:8px 0}
@@ -20,13 +22,18 @@ CSS = """
 .s1 td.l,.s1 th.l{text-align:left}.s1 .warn{color:var(--warn)}.s1 .good{color:var(--good)}
 .s1 ul{margin:4px 0 4px 18px;padding:0}.s1 .seq{font-family:ui-monospace,Menlo,monospace;letter-spacing:.5px}
 .s1 details>summary{cursor:pointer;color:var(--a)}
+.s1 .eb{display:inline-block;border-radius:10px;padding:0 7px;font-size:12px;font-weight:600;border:1px solid var(--ln);white-space:nowrap}
+.s1 .eA{background:var(--eAbg);color:var(--eA);border-color:var(--eA)}.s1 .eB{background:var(--eBbg);color:var(--eB);border-color:var(--eB)}
+.s1 .eC{background:var(--eCbg);color:var(--eC);border-color:var(--eC)}.s1 .eD,.s1 .eL,.s1 .eU{background:var(--bbg);color:var(--b)}
+.s1 .el{border:1px solid var(--ln);border-radius:8px;padding:8px 12px;margin:10px 0}.s1 .el label{margin-right:14px;white-space:nowrap}
+.s1 tr.hid{display:none}.s1 .small{font-size:11.5px;white-space:normal;min-width:220px}
 @media (max-width:600px){.s1{font-size:13px}.s1 .kv{grid-template-columns:1fr 1fr}}
 """
 DARK_CSS = """
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .s1{--bg:#161618;--fg:#ececef;--mut:#a0a0a8;--ln:#34343a;--card:#1f1f23;--sbg:#12392c;--s:#7fd8b0;
- --abg:#182a44;--a:#8db8ef;--bbg:#2a2a2e;--b:#b0b0b8;--holdbg:#3a2c10;--hold:#f0c46a;--warn:#ff9b7a;--good:#7fd8b0}}
+ --abg:#182a44;--a:#8db8ef;--bbg:#2a2a2e;--b:#b0b0b8;--holdbg:#3a2c10;--hold:#f0c46a;--warn:#ff9b7a;--good:#7fd8b0;--eA:#ff8a7a;--eAbg:#3d1714;--eB:#ffb46b;--eBbg:#3a2410;--eC:#f2d35b;--eCbg:#332b0c}}
 :root[data-theme="dark"] .s1{--bg:#161618;--fg:#ececef;--mut:#a0a0a8;--ln:#34343a;--card:#1f1f23;--sbg:#12392c;--s:#7fd8b0;--abg:#182a44;--a:#8db8ef;--bbg:#2a2a2e;
- --b:#b0b0b8;--holdbg:#3a2c10;--hold:#f0c46a;--warn:#ff9b7a;--good:#7fd8b0}
+ --b:#b0b0b8;--holdbg:#3a2c10;--hold:#f0c46a;--warn:#ff9b7a;--good:#7fd8b0;--eA:#ff8a7a;--eAbg:#3d1714;--eB:#ffb46b;--eBbg:#3a2410;--eC:#f2d35b;--eCbg:#332b0c}
 """
 
 
@@ -65,16 +72,16 @@ def header(r):
     return "".join(s)
 
 
-def table(r):
+def table(r, J=None):
     rows = ['<div class="tw"><table><tr><th>馬番</th><th class="l">馬名</th><th>枠</th><th class="l">騎手</th><th>人気</th><th>オッズ</th>'
             '<th>H7</th><th>軸点</th><th>相手点</th><th>SPL</th><th>勝率</th><th>連対率</th><th>3着内率</th>'
-            '<th>SIM1</th><th>4角</th><th>上がり</th><th>Q2</th><th class="l">注意事項</th></tr>']
+            '<th>SIM1</th><th>4角</th><th>上がり</th><th>Q2</th>' + ('<th class="l">消去判定</th>' if J else '') + '<th class="l">注意事項</th></tr>']
     for h in r["horses"]:
         warn = "・".join(x for x in [h.get("条件の注意")] + h.get("注意", []) if x)
         rows.append(f'<tr><td>{h["馬番"]}</td><td class="l">{e(h["馬名"])}</td><td>{e(h["枠"] and int(h["枠"]))}</td><td class="l">{e(h["騎手"])}</td>'
                     f'<td>{e(h["人気"] and int(h["人気"]))}</td><td>{num(h["オッズ"], 1)}</td><td><b>{h["H7順位"]}</b></td><td>{num(h["H7軸点"])}</td>'
                     f'<td>{num(h["H7相手点"])}</td><td>{e(h["SPL順位"])}</td><td>{pct(h["勝率"])}</td><td>{pct(h["連対率"])}</td><td>{pct(h["三着内率"])}</td>'
-                    f'<td>{h["SIM1順位"]}</td><td>{h["予想4角"]}</td><td>{h["予想上がり順位"]}</td><td>{e(h["Q2"])}</td><td class="l">{e(warn)}</td></tr>')
+                    f'<td>{h["SIM1順位"]}</td><td>{h["予想4角"]}</td><td>{h["予想上がり順位"]}</td><td>{e(h["Q2"])}</td>' + (f'<td class="l">{ebadge(J[int(h["馬番"])]["判定"])}</td>' if J else '') + f'<td class="l">{e(warn)}</td></tr>')
     rows.append("</table></div>")
     return ('<h3>全馬の比較（並びは H7 の順位）</h3><div class="mut">人気・オッズは予想時点（' + e(r.get("オッズ取得時刻")) +
             '）。H7 = 最終順位・軸・相手、SPL = 勝率（順位は勝率順）、SIM1 = 展開（ゴールの予測順）。4角・上がりは SIM1 の予想順位。'
@@ -166,14 +173,25 @@ def final(r):
     return "".join(s)
 
 
-def render_race(r, style=True):
+def render_race(r, style=True, J=None, hide=(), js=False):
     st = f"<style>{CSS}</style>" if style else ""   # 画面（Streamlit）では明るい配色だけ（HS の表示と同じ）
     if r.get("状態") != "ok":
         return st + (f'<div class="s1"><h2>{e(r.get("場"))}{e(r.get("R"))}R {e(r.get("レース名"))} {grade(r["評価"])}</h2>'
                 f'<div class="card warn">SIM1 の計算に失敗: {e(r.get("状態"))}。H7・SPL の予想はそのまま使える。評価: {e(r["評価理由"])}</div></div>')
     chk = r.get("確認") or []
-    return st + ('<div class="s1">' + header(r) + final(r) + table(r) + rankings(r) + development(r) + scenarios(r) + upset(r) + comments(r)
+    return st + ('<div class="s1">' + header(r) + final(r) + (elim_section(r, J, hide, js) if J else "") + table(r, J) + rankings(r) + development(r) + scenarios(r) + upset(r) + comments(r)
             + "".join(f'<div class="warn">⚠ 確認: {e(x)}</div>' for x in chk) + "</div>")
+
+
+def ecount(D, r):
+    """一覧用: 消去候補A/B/展開注意の頭数"""
+    if r.get("状態") != "ok": return "—"
+    try:
+        J = load_elim((D.get("meta") or {}).get("日付", ""), r)
+    except Exception:
+        return "—"
+    c = [sum(1 for x in J.values() if x["判定"] == k) for k in ("消去候補A", "消去候補B", "展開注意")]
+    return f"{c[0]}/{c[1]}/{c[2]}"
 
 
 def render_day(D, style=True):
@@ -186,9 +204,9 @@ def render_day(D, style=True):
         return (f'<tr><td>{e(r.get("発走"))}</td><td>{e(r.get("場"))}</td><td>{e(r.get("R"))}</td><td class="l">{e(r.get("レース名"))}</td><td>{e(r.get("頭数"))}</td>'
                 f'<td>{grade(r["評価"])}</td><td>{e(r.get("H7軸"))}</td><td>{e(r.get("SPL勝率1位"))}</td><td>{e(r.get("SIM1の1位"))}</td>'
                 f'<td>{pct(r.get("軸勝率"))}</td><td>{pct(r.get("軸3着内率"))}</td><td>{e(r.get("軸Q2"))}</td><td>{e(pc.get("想定"))}</td>'
-                f'<td>{e(up.get("段階"))}</td><td class="warn">{warn}</td></tr>')
+                f'<td>{e(up.get("段階"))}</td><td>{ecount(D, r)}</td><td class="warn">{warn}</td></tr>')
     head = ('<tr><th>発走</th><th>場</th><th>R</th><th class="l">レース名</th><th>頭数</th><th>評価</th><th>H7軸</th><th>SPL1位</th><th>SIM1 1位</th>'
-            '<th>軸勝率</th><th>軸3着内</th><th>Q2</th><th>ペース</th><th>波乱度</th><th>注意</th></tr>')
+            '<th>軸勝率</th><th>軸3着内</th><th>Q2</th><th>ペース</th><th>波乱度</th><th>消去候補<br>A/B/注意</th><th>注意</th></tr>')
     # 注意 ⚠ = SIM1 の失敗・軸のデータ不足・人気馬が SIM1 で下位・重/不良馬場
     order = {"S": 0, "A": 1, "判定保留": 2, "B": 3, "対象外": 4}
     by_g = sorted(R, key=lambda r: (order.get(r["評価"], 9), r.get("発走") or "", r["race_id"]))
@@ -209,3 +227,123 @@ def page(D, title=None):
     return (f'<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<title>{e(t)}</title><style>body{{margin:0;padding:12px 16px;background:#fff}}@media (prefers-color-scheme:dark){{body{{background:#161618}}}}{CSS}{DARK_CSS}</style></head>'
             f'<body>{body}<div class="s1"><h3>記録</h3><ul class="mut">{rec}<li>モデル版 {e(m.get("モデル版"))}</li></ul></div></body></html>')
+
+
+# ── 消去候補（表示・絞り込みのみ。順位・確率・買い目は変えない） ──
+ECLS = {"消去候補A": "eA", "消去候補B": "eB", "展開注意": "eC", "判断保留": "eD", "SPL低確率": "eL", "判定不能": "eU"}
+
+
+def ebadge(c):
+    if not c: return '<span class="mut">—</span>'
+    return f'<span class="eb {ECLS[c]}">{EL.ICON[c]} {e(EL.LABEL[c])}</span>'
+
+
+def load_elim(d, r):
+    """固定済みの判定（results/{日付}/sim1/消去判定/消去判定.json）があればそれを、無ければ SIM1 の記録から計算"""
+    p = BASE / "results" / d / "sim1" / "消去判定" / "消去判定.json"
+    if p.exists():
+        try:
+            js = json.loads(p.read_text(encoding="utf-8"))
+            x = js["races"].get(r["race_id"])
+            if x: return {int(k): v for k, v in x["horses"].items()}
+        except Exception:
+            pass
+    return EL.judge_race(r)
+
+
+def elim_section(r, J, hide=(), js=False):
+    """【消去候補】・絞り込み・全頭表（消去判定つき）。js=True なら report.html 用のチェックボックス（ページ内で動く）"""
+    hide = set(hide); H = sorted(r.get("horses") or [], key=lambda h: h["H7順位"])
+    s = ['<h3>【消去候補】（馬ごとの判定・表示のみ）</h3><div class="mut">SIM1 の分類「⑥複数の展開で厳しい」と SPL の3着内確率だけで判定。'
+         '馬の判定（🔴消去候補A など）はレースの評価 S/A/B とは別物。順位・確率・買い目は変えず、候補を買い目から自動で外すこともしない。</div><div class="card">']
+    any_ = False
+    for c in ("消去候補A", "消去候補B", "展開注意", "判断保留"):
+        xs = [J[int(h["馬番"])] for h in H if J[int(h["馬番"])]["判定"] == c]
+        if not xs: continue
+        any_ = True
+        s.append(f'<div>{ebadge(c)} <span class="mut">{e(EL.PAST[c])}</span><br>' + "、".join(
+            f'{x["馬番"]} {e(x["馬名"])}（{pct(x["SPL3着内確率"])}）' for x in sorted(xs, key=lambda x: x["SPL3着内確率"] or 0)) + '</div>')
+    lo = [J[int(h["馬番"])] for h in H if J[int(h["馬番"])]["判定"] == "SPL低確率"]
+    if lo: s.append('<div>' + ebadge("SPL低確率") + ' <span class="mut">⑥ではないが SPL 3着内 5%以下（参考・消去候補Aには入れない）</span><br>'
+                    + "、".join(f'{x["馬番"]} {e(x["馬名"])}（{pct(x["SPL3着内確率"])}）' for x in lo) + '</div>'); any_ = True
+    un = [J[int(h["馬番"])] for h in H if J[int(h["馬番"])]["判定"] == "判定不能"]
+    if un: s.append('<div>' + ebadge("判定不能") + ' <span class="mut">データ不足のため判定しない（消去候補にはしない）</span><br>'
+                    + "、".join(f'{x["馬番"]} {e(x["馬名"])}' for x in un) + '</div>')
+    if not any_ and not un: s.append('<div>該当なし</div>')
+    s.append('</div>')
+    con = [(J[int(h["馬番"])]) for h in H if J[int(h["馬番"])]["矛盾"]]
+    if con:
+        s.append('<details><summary>判定と食い違う情報（' + str(len(con)) + '頭・順位は自動では変えない）</summary><ul>' + "".join(
+            f'<li>{x["馬番"]} {e(x["馬名"])} {ebadge(x["判定"])}: {e("・".join(x["矛盾"]))}</li>' for x in con) + '</ul></details>')
+    # 絞り込み
+    rid = e(r.get("race_id"))
+    if js:
+        s.append(f'<div class="el" data-rid="{rid}" data-axis="{e(r.get("H7軸"))}"><b>絞り込み（表示だけ・再計算しない）</b><br>'
+                 + "".join(f'<label><input type="checkbox" class="elh" value="{c}"> {e(EL.LABEL[c])}を非表示</label>' for c in EL.HIDE_KEYS)
+                 + '<div class="elout"></div></div>')
+    else:
+        f = EL.filtered(r, J, hide)
+        s.append(f'<div class="el"><b>絞り込み（表示だけ・再計算しない）</b>: 非表示 = {e("・".join(EL.LABEL[c] for c in EL.HIDE_KEYS if c in hide) or "なし")}'
+                 + elim_counts_html(f) + '</div>')
+    # 全頭表
+    rows = ['<div class="tw"><table class="elt" data-rid="' + rid + '"><tr><th>馬番</th><th class="l">馬名</th><th>人気</th><th>単勝</th><th>H7</th><th>SPL<br>(勝率順)</th>'
+            '<th>SPL<br>3着内</th><th>SIM1</th><th>スロー</th><th>平均</th><th>ハイ</th><th>Q2</th><th class="l">消去判定</th><th class="l">判定理由</th><th class="l">注意事項</th></tr>']
+    for h in H:
+        x = J[int(h["馬番"])]
+        cls = ' class="hid"' if (x["判定"] in hide and not js) else ""
+        rows.append(f'<tr{cls} data-cat="{e(x["判定"]) if x["判定"] else ""}" data-num="{h["馬番"]}" data-name="{e(h["馬名"])}" data-h7="{h["H7順位"]}" '
+                    f'data-spl="{e(h["SPL順位"])}" data-sim="{h["SIM1順位"]}"><td>{h["馬番"]}</td><td class="l">{e(h["馬名"])}</td>'
+                    f'<td>{e(h["人気"] and int(h["人気"]))}</td><td>{num(h["オッズ"], 1)}</td><td><b>{h["H7順位"]}</b></td><td>{e(h["SPL順位"])}</td>'
+                    f'<td>{pct(x["SPL3着内確率"])}</td><td>{h["SIM1順位"]}</td><td>{e(h.get("スロー順位"))}</td><td>{e(h.get("平均順位"))}</td>'
+                    f'<td>{e(h.get("ハイ順位"))}</td><td>{e(h["Q2"])}</td><td class="l">{ebadge(x["判定"])}</td>'
+                    f'<td class="l small mut">{e(x["判定理由"])}</td><td class="l small">{e(x["注意事項"])}</td></tr>')
+    rows.append('</table></div>')
+    return "".join(s) + '<h4>全馬の消去判定（並びは H7 の順位）</h4>' + "".join(rows)
+
+
+def elim_counts_html(f):
+    k = f["組み合わせ"]
+    rem = "、".join(f'{h["馬番"]} {e(h["馬名"])}（H7 {h["H7順位"]}・SPL {e(h["SPL順位"])}・SIM1 {h["SIM1順位"]}）' for h in f["残存馬"])
+    return (f'<div>出走 {f["頭数"]}頭・除外候補 {f["除外"]}頭・残り <b>{f["残存"]}頭</b>'
+            + (f'（除外候補: {e(" ".join(map(str, f["除外馬番"])))}）' if f["除外馬番"] else "") + '</div>'
+            + ('<div class="warn">⚠ 軸が除外候補に含まれています（H7 の軸は変えない）</div>' if f["軸が除外"] else "")
+            + f'<div class="small">残り: {rem or "なし"}</div><div class="small mut">組み合わせ数（参考・買い目の推奨ではない）: '
+            + "・".join(f"{e(a)} {b}点" for a, b in k.items()) + '</div>')
+
+
+ELIM_JS = r"""<script>
+(function(){
+ const C=(N,k)=>{if(N<k)return 0;let r=1;for(let i=0;i<k;i++)r=r*(N-i)/(i+1);return Math.round(r)};
+ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ document.querySelectorAll('.el[data-rid]').forEach(box=>{
+  const rid=box.dataset.rid, ax=box.dataset.axis, tb=document.querySelector('table.elt[data-rid="'+rid+'"]'), out=box.querySelector('.elout');
+  const upd=()=>{
+   const hide=new Set([...box.querySelectorAll('.elh:checked')].map(x=>x.value));
+   const rows=[...tb.querySelectorAll('tr[data-num]')]; let keep=[],gone=[];
+   rows.forEach(r=>{const h=hide.has(r.dataset.cat); r.classList.toggle('hid',h); (h?gone:keep).push(r)});
+   const N=keep.length, axg=gone.some(r=>r.dataset.num===ax);
+   const k=[['馬連BOX',C(N,2)],['ワイドBOX',C(N,2)],['馬単BOX',C(N,2)*2],['三連複BOX',C(N,3)],['三連単BOX',C(N,3)*6],
+            ['H7軸 三連複流し',N>=3?C(N-1,2):0],['H7軸 1着固定 三連単流し',N>=3?C(N-1,2)*2:0]];
+   out.innerHTML='<div>出走 '+rows.length+'頭・除外候補 '+gone.length+'頭・残り <b>'+N+'頭</b>'+(gone.length?'（除外候補: '+gone.map(r=>r.dataset.num).join(' ')+'）':'')+'</div>'
+    +(axg?'<div class="warn">⚠ 軸が除外候補に含まれています（H7 の軸は変えない）</div>':'')
+    +'<div class="small">残り: '+(keep.map(r=>esc(r.dataset.num+' '+r.dataset.name)+'（H7 '+r.dataset.h7+'・SPL '+esc(r.dataset.spl)+'・SIM1 '+r.dataset.sim+'）').join('、')||'なし')+'</div>'
+    +'<div class="small mut">組み合わせ数（参考・買い目の推奨ではない）: '+k.map(x=>x[0]+' '+x[1]+'点').join('・')+'</div>';
+  };
+  box.querySelectorAll('.elh').forEach(c=>c.addEventListener('change',upd)); upd();
+ });
+})();
+</script>"""
+
+
+def elim_page(D, EJ, title=None):
+    """report.html（消去判定つき・チェックボックスで絞り込み）。EJ = {race_id: {馬番: 判定}}"""
+    m = D.get("meta", {})
+    t = title or f"SIM1 展開予想と消去候補 {m.get('日付', '')}"
+    body = render_day(D, False)
+    for r in sorted(D["races"], key=lambda r: (r.get("発走") or "", r["race_id"])):
+        J = EJ.get(r["race_id"])
+        body += render_race(r, False, J=J, js=True)
+    rec = "".join(f"<li>{e(x)}</li>" for x in m.get("記録", []))
+    return (f'<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            f'<title>{e(t)}</title><style>body{{margin:0;padding:12px 16px;background:#fff}}@media (prefers-color-scheme:dark){{body{{background:#161618}}}}{CSS}{DARK_CSS}</style></head>'
+            f'<body>{body}<div class="s1"><h3>記録</h3><ul class="mut">{rec}<li>モデル版 {e(m.get("モデル版"))}</li></ul></div>{ELIM_JS}</body></html>')

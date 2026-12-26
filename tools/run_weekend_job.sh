@@ -75,12 +75,14 @@ fi
 echo "----- $(date '+%H:%M:%S') SIM1（展開予測） -----"
 if [[ "$MODE" == "predict" ]]; then
   "$PY" -u hs_ops/sim1_predict.py --date "$TODAY"
+  "$PY" -u hs_ops/elim_predict.py --date "$TODAY"   # 消去候補の判定を固定（表示・記録のみ・失敗しても SIM1 には影響なし）
   S1MSG="$TODAY SIM1 展開予想（自動実行）"
 else
   "$PY" -u hs_ops/sim1_score.py --date "$TODAY"
+  "$PY" -u hs_ops/elim_score.py --date "$TODAY"     # 消去候補の結果照合と累積集計
   S1MSG="$TODAY SIM1 結果照合（自動実行）"
 fi
-for P in "results/$TODAY/sim1" results/sim1_summary.json; do
+for P in "results/$TODAY/sim1" results/sim1_summary.json results/elim_summary.json; do
   [[ -e "$P" ]] && git add "$P"
 done
 if git diff --cached --quiet; then

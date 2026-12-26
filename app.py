@@ -352,7 +352,19 @@ if _hs_race:
     if _s1_race:
         tab_main, tab_s1, tab_g0 = st.tabs(["🎯 H7・SPL の予想（メイン）", f"🧭 展開・評価 {_s1_race.get('評価', '')}（SIM1）", "案G の予想（比較用）"])
         with tab_s1:
-            st.html(sim1_view.render_race(_s1_race))
+            # 消去候補（表示だけの絞り込み。順位・確率・買い目は変えない・初期値はすべて未選択）
+            try:
+                _J = sim1_view.load_elim(sel_date, _s1_race) if _s1_race.get("状態") == "ok" else None
+            except Exception:
+                _J = None
+            _hide = set()
+            if _J:
+                st.markdown("**消去候補の絞り込み（表示だけ・再計算しない）**")
+                _cc = st.columns(4)
+                for _i, _c in enumerate(sim1_view.EL.HIDE_KEYS):
+                    if _cc[_i].checkbox(f"{sim1_view.EL.LABEL[_c]}を非表示", value=False, key=f"elh_{_s1_race['race_id']}_{_c}"):
+                        _hide.add(_c)
+            st.html(sim1_view.render_race(_s1_race, J=_J, hide=_hide))
             st.caption(f"SIM1 作成 {s1_day['raw']['meta'].get('作成時刻', '')}・{s1_day['raw']['meta'].get('モデル版', '')}"
                        + (f"・{s1_day['raw']['meta'].get('注')}" if s1_day['raw']['meta'].get('注') else ""))
     else:
