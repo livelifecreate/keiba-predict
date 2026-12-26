@@ -352,19 +352,41 @@ if _hs_race:
     if _s1_race:
         tab_main, tab_s1, tab_g0 = st.tabs(["🎯 H7・SPL の予想（メイン）", f"🧭 展開・評価 {_s1_race.get('評価', '')}（SIM1）", "案G の予想（比較用）"])
         with tab_s1:
-            # 消去候補（表示だけの絞り込み。順位・確率・買い目は変えない・初期値はすべて未選択）
+            # 消去候補（表示だけの絞り込み。順位・確率・正式な買い目は変えない・初期値はすべて未選択）
+            _rid = _s1_race["race_id"]
             try:
                 _J = sim1_view.load_elim(sel_date, _s1_race) if _s1_race.get("状態") == "ok" else None
             except Exception:
                 _J = None
-            _hide = set()
+            _X = sim1_view.load_tens(sel_date, _rid) if _J else None   # SPL の着順確率（2026-12-27 以降の記録だけ）
+            _hide, _drop, _keep, _ax, _ax2 = set(), [], [], _s1_race.get("H7軸"), None
             if _J:
+                _hrs = sorted(_s1_race.get("horses") or [], key=lambda h: h["H7順位"])
+                _nm = {int(h["馬番"]): f'{h["馬番"]} {h["馬名"]}' for h in _hrs}
+                _keys = [f"elh_{_rid}_{c}" for c in sim1_view.EL.HIDE_KEYS] + [f"eld_{_rid}", f"elk_{_rid}", f"ela_{_rid}", f"elb_{_rid}"]
                 st.markdown("**消去候補の絞り込み（表示だけ・再計算しない）**")
+                if st.button("すべての絞り込みを解除", key=f"elr_{_rid}"):
+                    for _k in _keys:
+                        st.session_state.pop(_k, None)
                 _cc = st.columns(4)
                 for _i, _c in enumerate(sim1_view.EL.HIDE_KEYS):
-                    if _cc[_i].checkbox(f"{sim1_view.EL.LABEL[_c]}を非表示", value=False, key=f"elh_{_s1_race['race_id']}_{_c}"):
+                    if _cc[_i].checkbox(f"{sim1_view.EL.LABEL[_c]}を非表示", value=False, key=f"elh_{_rid}_{_c}"):
                         _hide.add(_c)
-            st.html(sim1_view.render_race(_s1_race, J=_J, hide=_hide))
+                _c1, _c2 = st.columns(2)
+                _drop = _c1.multiselect("個別に外す馬", list(_nm), format_func=_nm.get, key=f"eld_{_rid}")
+                _hid = [n for n in _nm if _J[n]["判定"] in _hide and n not in _drop]
+                _keep = _c2.multiselect("区分で外れた馬を個別に残す（復活）", _hid, format_func=_nm.get, key=f"elk_{_rid}")
+                st.caption("優先順位: 個別に外す ＞ 個別に残す ＞ 区分の非表示。")
+                _a1, _a2 = st.columns(2)
+                _axo = [None] + list(_nm)
+                _d2 = (_s1_race.get("H7順") or [None, None])[1] if len(_hrs) > 1 else None
+                _ax = _a1.selectbox("個人検討の軸（初期値 H7 の軸）", _axo, index=_axo.index(_s1_race.get("H7軸")) if _s1_race.get("H7軸") in _axo else 0,
+                                    format_func=lambda n: "（なし）" if n is None else _nm[n], key=f"ela_{_rid}")
+                _ax2 = _a2.selectbox("2頭目（2軸・1着2着固定用・初期値 H7 2位）", _axo, index=_axo.index(_d2) if _d2 in _axo else 0,
+                                     format_func=lambda n: "（なし）" if n is None else _nm[n], key=f"elb_{_rid}")
+                st.caption("軸の変更は個人検討用のシミュレーションで、本番の固定予想・記録には入れない。")
+            st.html(sim1_view.render_race(_s1_race, J=_J, hide=_hide, hsr=_hs_race, meta=s1_day["raw"].get("meta"), tens=_X,
+                                          drop=_drop, keep=_keep, ax=_ax, ax2=_ax2))
             st.caption(f"SIM1 作成 {s1_day['raw']['meta'].get('作成時刻', '')}・{s1_day['raw']['meta'].get('モデル版', '')}"
                        + (f"・{s1_day['raw']['meta'].get('注')}" if s1_day['raw']['meta'].get('注') else ""))
     else:

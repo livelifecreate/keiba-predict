@@ -15,7 +15,7 @@ import elim as EL
 import sim1_view as V
 
 COLS = ["race_id", "予想日時", "競馬場", "R", "レース名", "クラス", "重賞", "芝ダ", "距離", "頭数", "波乱度", "馬番", "馬名", "予想時点人気", "単勝オッズ",
-        "H7順位", "SPL順位", "SPL3着内確率", "SIM1順位", "スロー順位", "平均順位", "ハイ順位", "最高", "最低", "SIM1分類", "Q2", "予想4角", "予想上がり順位",
+        "H7順位", "SPL順位", "SPL連対率順位", "SPL3着内率順位", "SPL3着内確率", "SIM1順位", "スロー順位", "平均順位", "ハイ順位", "最高", "最低", "SIM1分類", "Q2", "予想4角", "予想上がり順位",
         "単騎逃げ候補", "消去判定", "注意事項", "判定理由", "矛盾"]
 
 
@@ -26,11 +26,13 @@ def build(D, HS):
     for r in D["races"]:
         if r.get("状態") != "ok" or not r.get("horses"): continue
         p3 = {int(h["馬番"]): h.get("SPL3着内率") for h in (hsr.get(r["race_id"]) or {}).get("horses", [])}
+        r = EL.normalize(r, hsr.get(r["race_id"]), D.get("meta"))   # SPL 順位は勝率順（丸める前）
         J = EL.judge_race(r, p3); EJ[r["race_id"]] = J
+        hm = {int(h["馬番"]): h for h in r["horses"]}
         for n, x in sorted(J.items()):
             rows.append(dict(race_id=r["race_id"], 予想日時=now, 競馬場=r.get("場"), R=r.get("R"), レース名=r.get("レース名"), クラス=r.get("クラス"),
                              重賞=r.get("重賞"), 芝ダ=r.get("芝ダ"), 距離=r.get("距離"), 頭数=r.get("頭数"), 波乱度=(r.get("波乱度") or {}).get("段階"),
-                             馬番=n, 馬名=x["馬名"], 予想時点人気=x["人気"], 単勝オッズ=x["オッズ"], H7順位=x["H7順位"], SPL順位=x["SPL順位"],
+                             馬番=n, 馬名=x["馬名"], 予想時点人気=x["人気"], 単勝オッズ=x["オッズ"], H7順位=x["H7順位"], SPL順位=x["SPL順位"], SPL連対率順位=hm[n].get("SPL連対率順位"), SPL3着内率順位=hm[n].get("SPL3着内率順位"),
                              SPL3着内確率=x["SPL3着内確率"], SIM1順位=x["SIM1順位"], スロー順位=x["スロー順位"], 平均順位=x["平均順位"], ハイ順位=x["ハイ順位"],
                              最高=x["最高"], 最低=x["最低"], SIM1分類=x["型"], Q2=x["Q2"], 予想4角=x["予想4角"], 予想上がり順位=x["予想上がり順位"],
                              単騎逃げ候補=x["単騎逃げ候補"], 消去判定=x["判定"] or "なし", 注意事項=x["注意事項"], 判定理由=x["判定理由"], 矛盾="・".join(x["矛盾"])))
@@ -55,13 +57,20 @@ def main():
     bad = EL.check(D, EJ)
     if bad: print("⚠ 判定の確認で不合格（記録はするので確認すること）: " + "／".join(bad[:10]))
     meta["確認"] = f"{'不合格 ' + str(len(bad)) + '件' if bad else '合格'}"
+    TS = {rid: V.load_tens(a.date, rid, hd) for rid in EJ}
+    hsr = {x["race_id"]: x for x in (HS or {}).get("races", [])}
+    for r in D["races"]:
+        if r["race_id"] in EJ: bad += EL.check_ranks(EL.normalize(r, hsr.get(r["race_id"]), m), TS.get(r["race_id"]))
+    if bad: print("⚠ 確認で不合格: " + "／".join(bad[:10]))
+    meta["確認"] = f"{'不合格 ' + str(len(bad)) + '件' if bad else '合格'}"
+    meta["着順確率"] = f"{sum(1 for v in TS.values() if v)}/{len(EJ)}R（spl_tensor.npz）"
     out.mkdir(parents=True, exist_ok=True)
     js = dict(meta=meta, races={rid: dict(horses={str(k): v for k, v in J.items()}) for rid, J in EJ.items()})
     (out / "消去判定.json").write_text(json.dumps(js, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
     import csv
     with open(out / "消去判定.csv", "w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, fieldnames=COLS); w.writeheader(); w.writerows(rows)
-    (out / "report.html").write_text(V.elim_page(D, EJ), encoding="utf-8")
+    (out / "report.html").write_text(V.elim_page(D, EJ, HS, TS), encoding="utf-8")
     (out / "sha256.txt").write_text("".join(f"{hashlib.sha256((out / fn).read_bytes()).hexdigest()}  {fn}\n"
                                             for fn in ("消去判定.json", "消去判定.csv", "report.html")), encoding="utf-8")
     cnt = {c: sum(r["消去判定"] == c for r in rows) for c in EL.CATS if c}

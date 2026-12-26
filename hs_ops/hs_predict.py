@@ -193,8 +193,14 @@ def main():
             rec.append(dict(日付=d, race_id=r["race_id"], 発走=r["発走"], 方式=m, 対象=tgt, 見送り理由=why, 点数=len(cs) if tgt else 0, 買い目=";".join(cs) if tgt else ""))
     pd.DataFrame(rec).to_csv(out / "tickets.csv", index=False, encoding="utf-8-sig")
     A.to_csv(out / "attention.csv", index=False, encoding="utf-8-sig")
+    fixed = ["races.json", "horses.csv", "tickets.csv"]
+    try:    # SPL の着順確率 T[1着,2着,3着]（消去後の残存確率の表示用・2026-12-27〜）。H7・SPL の予想値は変えない
+        np.savez_compressed(out / "spl_tensor.npz", **{f"T_{rid}": tens[rid][0] for rid in tens}, **{f"nums_{rid}": tens[rid][1] for rid in tens})
+        fixed.append("spl_tensor.npz")
+    except Exception as e:
+        print(f"  着順確率の保存に失敗（H7・SPL には影響なし）: {e}")
     with open(out / "sha256.txt", "w") as f:
-        for fn in ("races.json", "horses.csv", "tickets.csv"): f.write(f"{hashlib.sha256((out / fn).read_bytes()).hexdigest()}  {fn}\n")
+        for fn in fixed: f.write(f"{hashlib.sha256((out / fn).read_bytes()).hexdigest()}  {fn}\n")
     print("\n".join(log))
     print(f"固定 → {out}  {len(races)}R・HS-A {sum(r['HS_A'] for r in races)}R・HS-B {sum(r['HS_B'] for r in races)}R")
     return 0

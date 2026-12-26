@@ -135,8 +135,11 @@ def race_out(rid, T, U, rc, recs):
     n = len(T); lim4, liml = C.q2_limits(n)
     T = T.sort_values("num").copy()
     h7 = {int(x): i + 1 for i, x in enumerate(rc["H7順"])}
-    spl_r = {int(x): i + 1 for i, x in enumerate(rc.get("SPL順") or [])}
-    T["H7順位"] = T.num.map(h7); T["SPL順位"] = T.num.map(spl_r)
+    # SPL の順位は丸める前の確率の降順・同率は馬番の小さい方（2026-12-27 修正: 従来は HS の「SPL順」＝3着内率順を勝率順として表示していた）
+    for col, nm in (("sp1", "SPL順位"), ("sp2", "SPL連対率順位"), ("sp3", "SPL3着内率順位")):
+        o = T.assign(_k=-T[col].fillna(-1)).sort_values(["_k", "num"]).num.astype(int).tolist()
+        T[nm] = T.num.map({x: i + 1 for i, x in enumerate(o)})
+    T["H7順位"] = T.num.map(h7)
     T["SIM1順位"] = T.rSC.astype(int)
     T["予測着差"] = T.goal_SC - T.goal_SC.min()
     # データ不足（欠けを Q2 非該当とみなさない）
@@ -206,7 +209,7 @@ def race_out(rid, T, U, rc, recs):
         if r.欠け: note_b.append(f"データ不足: {r.欠け}")
         hs.append(dict(馬番=int(r.num), 馬名=r.horse, 枠=_f(r.frame, 0), 騎手=r.jockey, 人気=pop, オッズ=_f(r.朝オッズ, 1),
                        H7順位=int(r.H7順位), H7軸点=_f(r.axh7), H7相手点=_f(r.pth7),
-                       SPL順位=r.SPL順位, 勝率=_f(r.sp1, 4), 連対率=_f(r.sp2, 4), 三着内率=_f(r.sp3, 4),
+                       SPL順位=r.SPL順位, SPL勝率順位=int(r.SPL順位), SPL連対率順位=int(r.SPL連対率順位), SPL3着内率順位=int(r.SPL3着内率順位), 勝率=_f(r.sp1, 4), 連対率=_f(r.sp2, 4), 三着内率=_f(r.sp3, 4),
                        SIM1順位=int(r.SIM1順位), 予想最初=int(r.pc_cf_r), 予想3角=int(r.pc_c3_r), 予想4角=int(r.pc4r), 予想上がり順位=int(r.pl3r),
                        上がり3位以内確率=_f(r.p_l3_C), 残り600m差秒=_f(r.gap_SC, 2), 上がり偏差秒=_f(r.l3_SC, 2), 予測着差秒=_f(r.予測着差, 2),
                        Q2=r.Q2表示, スロー順位=rk[0], 平均順位=rk[1], ハイ順位=rk[2], 最高=min(rk), 最低=max(rk), 振れ幅=max(rk) - min(rk),
@@ -220,15 +223,17 @@ def race_out(rid, T, U, rc, recs):
                           勝率=h["勝率"], 三着内率=h["三着内率"], Q2=h["Q2"], 理由=reason))
     att_g = [f"{z['馬番']} {z['馬名']}: {'・'.join(z['注目'])}" for z in hs if z["注目"]]
     att_b = [f"{z['馬番']} {z['馬名']}: {'・'.join(z['注意'])}" for z in hs if z["注意"]]
-    first = [f"{z['馬番']} {z['馬名']}: {z['条件の注意']}" for z in hs if "初" in z["条件の注意"]]
+    import elim as EL   # 初条件は主の注意＋詳細から分類（履歴不足で不明なものは数えない）
+    first = [f"{z['馬番']} {z['馬名']}: {'・'.join(t for k, t in EL.first_items(z) if k not in EL.UNKNOWN)}" for z in hs if EL._first(z)]
     longshot = [z["馬番"] for z in hs if z["人気"] and z["人気"] >= 6 and z["最高"] <= 3]
     pop_warn = [z["馬番"] for z in hs if z["人気"] and z["人気"] <= 3 and z["SIM1順位"] > math.ceil(n / 2)]
     if rc.get("一致"): att_g.insert(0, f"H7 の軸と SPL 勝率1位が一致（{ax}番）")
     if sim1_top == ax: att_g.insert(0, f"H7 の軸 {ax}番は SIM1 でも1位")
-    T0 = str(T.track.iloc[0] or "")
+    T0 = T.track.iloc[0]
+    T0 = "" if (T0 is None or (isinstance(T0, float) and math.isnan(T0)) or str(T0).strip().lower() in ("nan", "none", "null")) else str(T0).strip()
     if T0[:1] in ("重", "不"): att_b.insert(0, f"馬場が{T0}（重・不良）")
     return dict(race_id=rid, 場=v, R=rc["R"], レース名=rc["レース名"], 発走=rc["発走"], 芝ダ=s, 距離=rc["距離"], クラス=cls_label(rc["クラス"], T.cls.iloc[0]), 重賞=rc["重賞"],
-                頭数=n, 馬場=T0 or "不明", 購入条件=rc.get("購入条件"), HS_A=rc.get("HS_A"), HS_A理由=rc.get("HS_A理由"), HS_B=rc.get("HS_B"),
+                頭数=n, 馬場=T0 or ("未発表" if str(T.dt.iloc[0])[:10] > f"{datetime.now():%Y-%m-%d}" else "取得不可"), 購入条件=rc.get("購入条件"), HS_A=rc.get("HS_A"), HS_A理由=rc.get("HS_A理由"), HS_B=rc.get("HS_B"),
                 H7軸=ax, SPL勝率1位=rc.get("SPL勝率1位"), SIM1の1位=sim1_top, H7とSPL一致=rc.get("一致"), 三者一致=bool(rc.get("一致") and sim1_top == ax),
                 軸Q2={True: "○", False: "×", None: "不明"}[q2], 評価=grade, 評価理由=why, 評価の過去実績=GRADE_REF.get(grade, ""),
                 軸勝率=_f(rc.get("軸勝率"), 4), 軸連対率=_f(rc.get("軸連対率"), 4), 軸3着内率=_f(rc.get("軸3着内率"), 4),
