@@ -46,7 +46,7 @@ def grade(g): return f'<span class="g g{e(g)}">{e(g)}</span>'
 def header(r):
     pc = r.get("ペース") or {}; up = r.get("波乱度") or {}
     hm = {int(h["馬番"]): h for h in r.get("horses", [])}
-    nm = lambda n: f"{n} {hm[n]['馬名']}" if n in hm else e(n)
+    nm = lambda n: f"{e(n)} {e(hm[n]['馬名'])}" if n in hm else e(n)
     s = [f'<h2>{e(r["場"])}{e(r["R"])}R {e(r["レース名"])} {grade(r["評価"])}</h2>',
          f'<div class="mut">{e(r["芝ダ"])}{e(r["距離"])}m・{e(r["クラス"])}・{e(r["頭数"])}頭・発走 {e(r["発走"])}・馬場 {e(r.get("馬場"))}・オッズ {e(r.get("オッズ取得時刻"))}</div>',
          f'<div class="card"><div><b>評価 {e(r["評価"])}</b>: {e(r["評価理由"])}</div><div class="kv" style="margin-top:6px">',
@@ -102,7 +102,7 @@ def rankings(r):
 
 def development(r):
     pc = r["ペース"]; c = r["コース"]; f = r["隊列"]
-    seq = lambda xs: '<span class="seq">' + " ".join(str(x) for x in xs) + "</span>"
+    seq = lambda xs: '<span class="seq">' + " ".join(e(x) for x in xs) + "</span>"
     s = ['<h3>展開の想定</h3><div class="card"><div class="kv">',
          f'<div>回り: {e(c["回り"])}</div><div>最後の直線: {e(c["直線m"])}m</div><div>高低差: {e(c["高低差m"])}m</div><div>ゴール前の上り坂: {e(c["ゴール前の上り坂"])}</div>',
          f'<div>内回り/外回り: {e(c["内回り外回り"])}</div><div>最初のコーナーまで: {e(c["最初のコーナーまでの距離"])}</div></div><div class="mut">{e(c["出典"])}</div></div>',
