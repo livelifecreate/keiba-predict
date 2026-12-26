@@ -132,6 +132,7 @@ def inputs_replay(d):
 
 # ------------------------------------------------------------------ 1レース分
 def race_out(rid, T, U, rc, recs):
+    import l3_caution as L3
     n = len(T); lim4, liml = C.q2_limits(n)
     T = T.sort_values("num").copy()
     h7 = {int(x): i + 1 for i, x in enumerate(rc["H7順"])}
@@ -207,6 +208,8 @@ def race_out(rid, T, U, rc, recs):
         if max(rk) - min(rk) >= 5: note_b.append(f"ペースで順位が大きく動く（{min(rk)}〜{max(rk)}位）")
         if r.分類 == "⑤展開次第で崩れる上位評価馬": note_b.append("H7 上位だが展開次第で崩れる型（⑤）")
         if r.欠け: note_b.append(f"データ不足: {r.欠け}")
+        lc = L3.caution(getattr(r, "hid", None), str(r.dt)[:10], s, rc["距離"])   # 表示のみ（第14次）
+        if lc: note_b.append(lc)
         hs.append(dict(馬番=int(r.num), 馬名=r.horse, 枠=_f(r.frame, 0), 騎手=r.jockey, 人気=pop, オッズ=_f(r.朝オッズ, 1),
                        H7順位=int(r.H7順位), H7軸点=_f(r.axh7), H7相手点=_f(r.pth7),
                        SPL順位=r.SPL順位, SPL勝率順位=int(r.SPL順位), SPL連対率順位=int(r.SPL連対率順位), SPL3着内率順位=int(r.SPL3着内率順位), 勝率=_f(r.sp1, 4), 連対率=_f(r.sp2, 4), 三着内率=_f(r.sp3, 4),
