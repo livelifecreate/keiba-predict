@@ -37,6 +37,14 @@ def overview(r):
             ("予測ペース（V3）", f"スロー {p.get('スロー')}%・平均 {p.get('平均')}%・ハイ {p.get('ハイ')}%"),
             ("逃げ候補（V3）", "・".join(map(str, f.get("逃げ候補") or [])) or "—"), ("単騎逃げ候補（V3）", "・".join(map(str, f.get("単騎逃げ候補") or [])) or "なし"),
             ("出典", c.get("出典") or "—"), ("コース表記の取得元", c.get("表記の取得元", "—"))]
+    try:                                                       # 第18.5次: コースの形（表示のみ・確度つき）。失敗しても概要は出す
+        import course_display as CD
+        cr = CD.rows(r.get("場"), r.get("芝ダ"), r.get("距離"), c.get("内外"), skip=("最終直線", "高低差", "使用コース（A〜D）"))
+    except Exception:
+        cr = []
+    if cr:
+        drop = {"坂", "最初のコーナーまで", "コーナー数"}
+        rows = [x for x in rows if x[0] not in drop] + [("―― コースの形（表示のみ・予想の計算には使っていない）", "【】の中は確度。V は JRA-VAN の解説で公式ではない。E は未確認（0 や「なし」の意味ではない）")] + cr
     return pd.DataFrame([(k, "不明" if v is None else str(v)) for k, v in rows], columns=["項目", "内容"])
 
 
