@@ -118,32 +118,78 @@ def tickets(r):
     return pd.DataFrame(rows)
 
 
+# ---------------------------------------------------------------- 列の多い表（右側が見切れないように、列のまとまりを選んで表示する）
+ALL = "全部の列（横にスクロール）"
+TXT = "文章の項目（馬ごと）"
+G_COMPARE = [("基本", ["騎手", "人気", "オッズ"]), ("H7", ["H7順位", "H7軸点", "H7相手点"]),
+             ("SPL 確率%", ["SPL勝率%", "SPL連対率%", "SPL3着内率%"]), ("SPL 順位", ["SPL勝率順位", "SPL連対率順位", "SPL3着内率順位"]),
+             ("SIM の順位", ["SIM1-V3順位", "SIM2-M5順位", "SIM2-M6順位"]), ("変化", ["V3→M5の変化", "M5→M6の変化", "SIM1-V0順位"]), ("T1・U1（研究）", ["T1順位", "U1順位"])]
+T_COMPARE = ["消去", "注意事項"]
+G_TENKAI = [("位置", ["位置", "予想4角"]), ("残り600m", ["残り600m予測位置", "残り600m差秒"]), ("上がり", ["予測上がり順位_V3", "上がり平均比秒_V3"]),
+            ("補正", ["消耗補正秒_M5", "調教補正秒_M6"]), ("ペース別の着順", ["スロー", "平均", "ハイ"]), ("総合の着順", ["統合_V3", "M5", "M6"]), ("最良・最悪", ["最良", "最悪"])]
+G_CHOKYO = [("調教評価", ["netkeiba評価", "短評の分類", "前回の分類"]), ("今回の時計", ["うましる", "最終4F", "最終1F"]), ("前の時計", ["一週前4F", "前走最終4F"])]
+# スマホでも収まるよう、表では見出しを短くする（全部の列の表示では元の名前）
+SHORT = {"H7順位": "H7", "H7軸点": "軸点", "H7相手点": "相手点", "SPL勝率%": "勝率%", "SPL連対率%": "連対%", "SPL3着内率%": "3着内%",
+         "SPL勝率順位": "勝率", "SPL連対率順位": "連対", "SPL3着内率順位": "3着内", "SIM1-V0順位": "V0", "SIM1-V3順位": "V3", "SIM2-M5順位": "M5",
+         "SIM2-M6順位": "M6", "V3→M5の変化": "V3→M5", "M5→M6の変化": "M5→M6", "T1順位": "T1", "U1順位": "U1", "残り600m予測位置": "600m位置",
+         "残り600m差秒": "600m差秒", "予測上がり順位_V3": "上がり順", "上がり平均比秒_V3": "上がり秒", "消耗補正秒_M5": "消耗秒", "調教補正秒_M6": "調教秒",
+         "統合_V3": "V3", "netkeiba評価": "評価", "短評の分類": "分類", "前回の分類": "前回", "一週前4F": "1週前4F", "前走最終4F": "前走4F"}
+T_CHOKYO = ["短評", "脚色", "好材料", "心配材料", "初条件など", "データ不足"]
+
+
+def _blank(v):
+    return v is None or (isinstance(v, float) and v != v) or str(v).strip() in ("", "nan", "None", "—")
+
+
+def wide(st, df, groups, text, key):
+    groups = [(g, [c for c in cs if c in df.columns]) for g, cs in groups]
+    names = [g for g, cs in groups if cs] + ([TXT] if text else []) + [ALL]
+    ch = st.radio("表示する列", names, horizontal=True, key=key, label_visibility="collapsed")
+    if ch == ALL:
+        st.dataframe(df, hide_index=True, width="stretch"); return
+    if ch == TXT:
+        for _, x in df.iterrows():
+            items = [f"{c}: {x[c]}" for c in text if c in df.columns and not _blank(x[c])]
+            st.markdown(f"**{x['馬番']} {x['馬名']}**　" + (" ／ ".join(items) if items else "（なし）"))
+        return
+    cols = ["馬番", "馬名"] + dict(groups)[ch]
+    cfg = {"馬番": st.column_config.Column("馬番", width=40), "馬名": st.column_config.Column("馬名", width=96)}
+    for c in cols[2:]: cfg[c] = st.column_config.Column(SHORT.get(c, c), width=66 if df[c].dtype == object else 56, help=c)
+    st.dataframe(df[cols], hide_index=True, width="stretch", column_config=cfg)
+
+
+def kv(st, df):
+    """2列（項目・内容）の表を、文章が折り返す形で出す"""
+    st.markdown("\n".join(f"- **{a}**: {b}" for a, b in zip(df.iloc[:, 0], df.iloc[:, 1])))
+
+
 def draw(st, r, meta):
     """app.py から呼ぶ（st = streamlit）"""
     if r.get("状態") != "ok":
         st.warning(f"このレースの SIM2 は計算できなかった（{r.get('失敗', '')}）。H7・SPL の予想はメインのタブにあります。"); return
     st.caption("V3・M5・M6 は展開の研究モデル（第17次 時系列修正版）。**正式な順位と買い目は H7**。伏兵・危険な人気馬は注意のための表示で、加点・減点・消去はしない。")
-    t1, t2, t3, t4, t5 = st.tabs(["① レース概要", "② 全馬モデル比較", "③ 展開シミュレーション", "④ 調教・状態", "⑤ 注目馬・参考買い目"])
+    t1, t2, t3, t4, t5 = st.tabs(["① 概要", "② 全馬比較", "③ 展開", "④ 調教", "⑤ 注目馬・参考買い目"])
     with t1:
-        st.dataframe(overview(r), hide_index=True, width="stretch")
+        kv(st, overview(r))
         st.caption("数値の無い項目は「不明」（0 にしていない）。コースの数値は JRA 公式 コース紹介（2026-12-27 取得）。クッション値・含水率は JRA 馬場情報の予想日までの最新値。")
     with t2:
-        st.dataframe(compare(r), hide_index=True, width="stretch")
-        st.caption("列見出しをクリックすると並べ替え。H7 は正式な定義（1位＝軸点、2位以下＝相手点）。SPL は勝率・連対率・3着内率それぞれの順位。"
+        wide(st, compare(r), G_COMPARE, T_COMPARE, key=f"s2c_{r.get('race_id', '')}")
+        st.caption("上で表示する列を選ぶ（スマホでも右が切れないように分けている）。列見出しをクリックすると並べ替え。H7 は正式な定義（1位＝軸点、2位以下＝相手点）。SPL は勝率・連対率・3着内率それぞれの順位。"
                    "「V3→M5の変化」＝ M5順位 − V3順位（プラス＝消耗補正で評価が下がった）。T1・U1 は重賞でうましるの記事が取れたときだけ（研究用）。")
     with t3:
-        st.dataframe(tenkai(r), hide_index=True, width="stretch")
+        wide(st, tenkai(r), G_TENKAI, [], key=f"s2t_{r.get('race_id', '')}")
         st.caption("位置・ペース別の着順は SIM1-V3 の計算（M5・M6 はペース別に計算していないため、スロー・平均・ハイ・最良・最悪は V3 の値）。"
                    "消耗補正秒＝M5 が V3 の上がり予測に足した秒（プラス＝遅く見た）、調教補正秒＝M6−M5。")
     with t4:
-        st.dataframe(chokyo(r), hide_index=True, width="stretch")
+        wide(st, chokyo(r), G_CHOKYO, T_CHOKYO, key=f"s2k_{r.get('race_id', '')}")
         st.caption("netkeiba の調教評価・短評（無料ページ）。時計は重賞でうましるの記事が取れたときだけ。時計が無いことを不調とはみなさない。")
     with t5:
         for nm, xs in chumoku(r):
             st.markdown(f"**{nm}**")
             st.markdown("\n".join(f"- {x}" for x in xs))
         st.markdown("**研究用の比較買い目（三連複6点・購入しない・正式な収支に入れない）**")
-        st.dataframe(tickets(r), hide_index=True, width="stretch")
+        for _, x in tickets(r).iterrows():
+            st.markdown(f"- **{x['方式']}**（入替: {x['入替']}）: {x['組']}")
         st.caption(r.get("研究用の買い目の注", ""))
     st.caption(f"SIM2 作成 {meta.get('作成時刻', '')}・{meta.get('版', '')}" + ("・テスト扱い（集計に入れない）" if meta.get("テスト") else "")
                + " ／ " + " ／ ".join(r.get("記録") or []))

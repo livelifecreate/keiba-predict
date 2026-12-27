@@ -17,6 +17,13 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
+# タブが画面の幅に入りきらないとき、右側が隠れずに折り返して全部見えるようにする（表示のみ）
+st.markdown("""<style>
+div[data-baseweb="tab-list"]{flex-wrap:wrap;row-gap:2px;overflow-x:visible}
+div[data-baseweb="tab-list"] button[data-baseweb="tab"]{flex:0 0 auto}
+div[data-baseweb="tab-highlight"],div[data-baseweb="tab-border"]{display:none}
+div[data-baseweb="tab-list"] button[aria-selected="true"]{border-bottom:2px solid #ff4b4b}
+</style>""", unsafe_allow_html=True)
 
 # ── パスワード認証 ────────────────────────────────────────────────────────────
 if "authenticated" not in st.session_state:
@@ -366,7 +373,7 @@ if _hs_race:
     _s2_race = (s2_day or {}).get("races", {}).get((race["venue"], race["race_num"])) if s2_day else None
     if _s1_race:
         _tabs = st.tabs(["🎯 H7・SPL の予想（メイン）", f"🧭 展開・評価 {_s1_race.get('評価', '')}（SIM1）"]
-                        + (["🔬 全モデル比較・伏兵（V3・M5・M6）"] if _s2_race else []) + ["案G の予想（比較用）"])
+                        + (["🔬 全モデル比較・伏兵"] if _s2_race else []) + ["案G の予想（比較用）"])
         tab_main, tab_s1, tab_g0 = _tabs[0], _tabs[1], _tabs[-1]
         if _s2_race:
             with _tabs[2]:
