@@ -1,0 +1,91 @@
+{
+ "取得時刻": "2026-12-27 13:15:06",
+ "取得元": "netkeiba oikiri race_id=202609050809",
+ "所要秒": 0.8,
+ "馬": {
+  "オーシャントライブ": {
+   "rank": "B",
+   "comment": "好調子",
+   "horse_num": "1",
+   "status": "前走"
+  },
+  "リカントロポ": {
+   "rank": "B",
+   "comment": "気配上昇",
+   "horse_num": "2",
+   "status": "前走"
+  },
+  "メイショウミリオレ": {
+   "rank": "B",
+   "comment": "攻馬良化",
+   "horse_num": "3",
+   "status": "前走"
+  },
+  "アンダーザライト": {
+   "rank": "B",
+   "comment": "気配上昇",
+   "horse_num": "4",
+   "status": "前走"
+  },
+  "イージーライダー": {
+   "rank": "B",
+   "comment": "状態良好",
+   "horse_num": "5",
+   "status": "前走"
+  },
+  "ミッキースターダム": {
+   "rank": "C",
+   "comment": "完調手前",
+   "horse_num": "6",
+   "status": "前走"
+  },
+  "クイックバイオ": {
+   "rank": "B",
+   "comment": "出来安定",
+   "horse_num": "7",
+   "status": "前走"
+  },
+  "アジュマン": {
+   "rank": "C",
+   "comment": "良化遅い",
+   "horse_num": "8",
+   "status": "前走"
+  },
+  "レッドフェルメール": {
+   "rank": "B",
+   "comment": "叩き良化",
+   "horse_num": "9",
+   "status": "前走"
+  },
+  "サーディンラン": {
+   "rank": "B",
+   "comment": "攻め強化",
+   "horse_num": "10",
+   "status": "前走"
+  },
+  "ホーリーブラッサム": {
+   "rank": "B",
+   "comment": "一歩前進",
+   "horse_num": "11",
+   "status": "前走"
+  },
+  "セルズパワー": {
+   "rank": "C",
+   "comment": "順調",
+   "horse_num": "12",
+   "status": "前走"
+  },
+  "キスアンドクライ": {
+   "rank": "B",
+   "comment": "前走以上",
+   "horse_num": "13",
+   "status": "前走"
+  },
+  "アロンソア": {
+   "rank": "C",
+   "comment": "順調",
+   "horse_num": "14",
+   "status": "前走"
+  }
+ }
+}

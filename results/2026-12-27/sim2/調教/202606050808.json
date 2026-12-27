@@ -1,0 +1,103 @@
+{
+ "取得時刻": "2026-12-27 13:15:02",
+ "取得元": "netkeiba oikiri race_id=202606050808",
+ "所要秒": 0.7,
+ "馬": {
+  "ナイトスラッガー": {
+   "rank": "B",
+   "comment": "元気一杯",
+   "horse_num": "1",
+   "status": "前走"
+  },
+  "バートラガッツ": {
+   "rank": "B",
+   "comment": "迫力十分",
+   "horse_num": "2",
+   "status": "前走"
+  },
+  "ホウキボシ": {
+   "rank": "B",
+   "comment": "追毎良化",
+   "horse_num": "3",
+   "status": "前走"
+  },
+  "ファンタイムギフト": {
+   "rank": "B",
+   "comment": "出来は良",
+   "horse_num": "4",
+   "status": "前走"
+  },
+  "タイヨウフレア": {
+   "rank": "C",
+   "comment": "反応平凡",
+   "horse_num": "5",
+   "status": "前走"
+  },
+  "ユイノマチブセ": {
+   "rank": "B",
+   "comment": "出来安定",
+   "horse_num": "6",
+   "status": "前走"
+  },
+  "ウリズンベー": {
+   "rank": "B",
+   "comment": "好調持続",
+   "horse_num": "7",
+   "status": "前走"
+  },
+  "アイファーシャドー": {
+   "rank": "B",
+   "comment": "好調子",
+   "horse_num": "8",
+   "status": "前走"
+  },
+  "アオハルブルース": {
+   "rank": "C",
+   "comment": "仕上十分",
+   "horse_num": "9",
+   "status": "前走"
+  },
+  "ステラスペース": {
+   "rank": "C",
+   "comment": "平行線",
+   "horse_num": "10",
+   "status": "前走"
+  },
+  "フクチャントウメイ": {
+   "rank": "C",
+   "comment": "平行線",
+   "horse_num": "11",
+   "status": "前走"
+  },
+  "レッドベルダンス": {
+   "rank": "C",
+   "comment": "目立たず",
+   "horse_num": "12",
+   "status": "前走"
+  },
+  "コンティオ": {
+   "rank": "B",
+   "comment": "気配上々",
+   "horse_num": "13",
+   "status": "前走"
+  },
+  "カゼノタカトシ": {
+   "rank": "C",
+   "comment": "仕上十分",
+   "horse_num": "14",
+   "status": "前走"
+  },
+  "バードウォッチャー": {
+   "rank": "B",
+   "comment": "出来安定",
+   "horse_num": "15",
+   "status": "前走"
+  },
+  "ハクシンブライアン": {
+   "rank": "B",
+   "comment": "好調子",
+   "horse_num": "16",
+   "status": "前走"
+  }
+ }
+}

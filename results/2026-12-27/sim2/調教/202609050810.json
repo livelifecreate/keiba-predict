@@ -1,0 +1,79 @@
+{
+ "取得時刻": "2026-12-27 13:15:14",
+ "取得元": "netkeiba oikiri race_id=202609050810",
+ "所要秒": 0.7,
+ "馬": {
+  "リンクスティップ": {
+   "rank": "B",
+   "comment": "仕上上々",
+   "horse_num": "1",
+   "status": "前走"
+  },
+  "ピンクジン": {
+   "rank": "C",
+   "comment": "前走並み",
+   "horse_num": "2",
+   "status": "前走"
+  },
+  "スウィートハピネス": {
+   "rank": "B",
+   "comment": "状態良好",
+   "horse_num": "3",
+   "status": "前走"
+  },
+  "メイショウオーロラ": {
+   "rank": "B",
+   "comment": "叩き良化",
+   "horse_num": "4",
+   "status": "前走"
+  },
+  "テーオーダグラス": {
+   "rank": "B",
+   "comment": "一歩前進",
+   "horse_num": "5",
+   "status": "前走"
+  },
+  "レジェンドシップ": {
+   "rank": "B",
+   "comment": "追毎良化",
+   "horse_num": "6",
+   "status": "前走"
+  },
+  "ゴッドエスパーダ": {
+   "rank": "B",
+   "comment": "出来は良",
+   "horse_num": "7",
+   "status": "前走"
+  },
+  "ミュージシャン": {
+   "rank": "B",
+   "comment": "出来安定",
+   "horse_num": "8",
+   "status": "前走"
+  },
+  "パフュームセント": {
+   "rank": "B",
+   "comment": "気配上々",
+   "horse_num": "9",
+   "status": "前走"
+  },
+  "イケイケドンドン": {
+   "rank": "D",
+   "comment": "まだまだ",
+   "horse_num": "10",
+   "status": "前走"
+  },
+  "ピンキープロミス": {
+   "rank": "C",
+   "comment": "変わらず",
+   "horse_num": "11",
+   "status": "前走"
+  },
+  "クルミナーレ": {
+   "rank": "B",
+   "comment": "気配上昇",
+   "horse_num": "12",
+   "status": "前走"
+  }
+ }
+}

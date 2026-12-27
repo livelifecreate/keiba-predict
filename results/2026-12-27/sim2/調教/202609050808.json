@@ -1,0 +1,67 @@
+{
+ "取得時刻": "2026-12-27 13:14:58",
+ "取得元": "netkeiba oikiri race_id=202609050808",
+ "所要秒": 0.8,
+ "馬": {
+  "サンライズバブル": {
+   "rank": "B",
+   "comment": "好気配",
+   "horse_num": "1",
+   "status": "前走"
+  },
+  "ジェルブロア": {
+   "rank": "B",
+   "comment": "元気一杯",
+   "horse_num": "2",
+   "status": "前走"
+  },
+  "ホウオウタイタン": {
+   "rank": "C",
+   "comment": "目立たず",
+   "horse_num": "3",
+   "status": "前走"
+  },
+  "マテンロウシルビア": {
+   "rank": "B",
+   "comment": "キビキビ",
+   "horse_num": "4",
+   "status": "前走"
+  },
+  "エボルヴィング": {
+   "rank": "B",
+   "comment": "力強い",
+   "horse_num": "5",
+   "status": "前走"
+  },
+  "ジョイエッロ": {
+   "rank": "B",
+   "comment": "態勢整う",
+   "horse_num": "6",
+   "status": "前走"
+  },
+  "ディーリライズ": {
+   "rank": "B",
+   "comment": "仕上良好",
+   "horse_num": "7",
+   "status": "前走"
+  },
+  "ビップヴォルフ": {
+   "rank": "B",
+   "comment": "素軽さ出",
+   "horse_num": "8",
+   "status": "前走"
+  },
+  "メイショウピリカ": {
+   "rank": "C",
+   "comment": "前走並み",
+   "horse_num": "9",
+   "status": "前走"
+  },
+  "フウセン": {
+   "rank": "B",
+   "comment": "出来安定",
+   "horse_num": "10",
+   "status": "前走"
+  }
+ }
+}

@@ -1,0 +1,79 @@
+{
+ "取得時刻": "2026-12-27 13:15:25",
+ "取得元": "netkeiba oikiri race_id=202609050812",
+ "所要秒": 0.8,
+ "馬": {
+  "アンビバレント": {
+   "rank": "C",
+   "comment": "変わらず",
+   "horse_num": "1",
+   "status": "前走"
+  },
+  "ルーフ": {
+   "rank": "C",
+   "comment": "平行線",
+   "horse_num": "2",
+   "status": "前走"
+  },
+  "トーホウディアス": {
+   "rank": "C",
+   "comment": "多少良化",
+   "horse_num": "3",
+   "status": "前走"
+  },
+  "ディアドコス": {
+   "rank": "C",
+   "comment": "目立たず",
+   "horse_num": "4",
+   "status": "前走"
+  },
+  "ジュンヴァンケット": {
+   "rank": "B",
+   "comment": "末脚良し",
+   "horse_num": "5",
+   "status": "前走"
+  },
+  "シカゴスティング": {
+   "rank": "B",
+   "comment": "キビキビ",
+   "horse_num": "6",
+   "status": "前走"
+  },
+  "モーデン": {
+   "rank": "B",
+   "comment": "末脚良し",
+   "horse_num": "7",
+   "status": "前走"
+  },
+  "モンシュマン": {
+   "rank": "C",
+   "comment": "変わらず",
+   "horse_num": "8",
+   "status": "前走"
+  },
+  "ゼロヴィジビリティ": {
+   "rank": "B",
+   "comment": "気配上昇",
+   "horse_num": "9",
+   "status": "前走"
+  },
+  "ライトトラック": {
+   "rank": "C",
+   "comment": "変わらず",
+   "horse_num": "10",
+   "status": "前走"
+  },
+  "ビーコング": {
+   "rank": "B",
+   "comment": "好調持続",
+   "horse_num": "11",
+   "status": "前走"
+  },
+  "モジャーリオ": {
+   "rank": "C",
+   "comment": "平行線",
+   "horse_num": "12",
+   "status": "前走"
+  }
+ }
+}

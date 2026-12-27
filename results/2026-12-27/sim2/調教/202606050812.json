@@ -1,0 +1,103 @@
+{
+ "取得時刻": "2026-12-27 13:15:28",
+ "取得元": "netkeiba oikiri race_id=202606050812",
+ "所要秒": 0.8,
+ "馬": {
+  "チャンネルトンネル": {
+   "rank": "B",
+   "comment": "キビキビ",
+   "horse_num": "1",
+   "status": "前走"
+  },
+  "コートアリシアン": {
+   "rank": "B",
+   "comment": "元気一杯",
+   "horse_num": "2",
+   "status": "前走"
+  },
+  "マクリール": {
+   "rank": "B",
+   "comment": "迫力十分",
+   "horse_num": "3",
+   "status": "前走"
+  },
+  "レオアジャイル": {
+   "rank": "B",
+   "comment": "元気一杯",
+   "horse_num": "4",
+   "status": "前走"
+  },
+  "ロンドボス": {
+   "rank": "B",
+   "comment": "出来安定",
+   "horse_num": "5",
+   "status": "前走"
+  },
+  "コスモアンソロジー": {
+   "rank": "B",
+   "comment": "出来は良",
+   "horse_num": "6",
+   "status": "前走"
+  },
+  "フライングブレード": {
+   "rank": "C",
+   "comment": "良化薄い",
+   "horse_num": "7",
+   "status": "前走"
+  },
+  "ジャサルディア": {
+   "rank": "C",
+   "comment": "仕上がる",
+   "horse_num": "8",
+   "status": "前走"
+  },
+  "ショーマンフリート": {
+   "rank": "C",
+   "comment": "変わらず",
+   "horse_num": "9",
+   "status": "前走"
+  },
+  "グラニット": {
+   "rank": "C",
+   "comment": "変わらず",
+   "horse_num": "10",
+   "status": "前走"
+  },
+  "クールデイトナ": {
+   "rank": "B",
+   "comment": "更に上昇",
+   "horse_num": "11",
+   "status": "前走"
+  },
+  "クレパスキュラー": {
+   "rank": "B",
+   "comment": "キビキビ",
+   "horse_num": "12",
+   "status": "前走"
+  },
+  "インパクトシー": {
+   "rank": "A",
+   "comment": "迫力満点",
+   "horse_num": "13",
+   "status": "前走"
+  },
+  "マテンロウブラボー": {
+   "rank": "B",
+   "comment": "気配上昇",
+   "horse_num": "14",
+   "status": "前走"
+  },
+  "アルデトップガン": {
+   "rank": "B",
+   "comment": "キビキビ",
+   "horse_num": "15",
+   "status": "前走"
+  },
+  "ブランデーロック": {
+   "rank": "B",
+   "comment": "動き良化",
+   "horse_num": "16",
+   "status": "前走"
+  }
+ }
+}

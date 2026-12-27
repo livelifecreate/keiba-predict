@@ -1,0 +1,97 @@
+{
+ "取得時刻": "2026-12-27 13:15:19",
+ "取得元": "netkeiba oikiri race_id=202609050811",
+ "所要秒": 0.7,
+ "馬": {
+  "シゲルショウグン": {
+   "rank": "B",
+   "comment": "好調持続",
+   "horse_num": "1",
+   "status": "前走"
+  },
+  "ナイトアクアリウム": {
+   "rank": "C",
+   "comment": "やや良化",
+   "horse_num": "2",
+   "status": "前走"
+  },
+  "ヴィヴァン": {
+   "rank": "C",
+   "comment": "多少良化",
+   "horse_num": "3",
+   "status": "前走"
+  },
+  "バトゥーキ": {
+   "rank": "B",
+   "comment": "一歩前進",
+   "horse_num": "4",
+   "status": "前走"
+  },
+  "トウカイマシェリ": {
+   "rank": "B",
+   "comment": "仕上上々",
+   "horse_num": "5",
+   "status": "前走"
+  },
+  "タガノエルピーダ": {
+   "rank": "B",
+   "comment": "迫力十分",
+   "horse_num": "6",
+   "status": "前走"
+  },
+  "スリーピース": {
+   "rank": "C",
+   "comment": "目立たず",
+   "horse_num": "7",
+   "status": "前走"
+  },
+  "ニシキギミッチー": {
+   "rank": "B",
+   "comment": "好調子",
+   "horse_num": "8",
+   "status": "前走"
+  },
+  "ドンレパルス": {
+   "rank": "B",
+   "comment": "力強い",
+   "horse_num": "9",
+   "status": "前走"
+  },
+  "ヨリノレジェンド": {
+   "rank": "B",
+   "comment": "出来は良",
+   "horse_num": "10",
+   "status": "前走"
+  },
+  "エストレヤデベレン": {
+   "rank": "B",
+   "comment": "態勢整う",
+   "horse_num": "11",
+   "status": "前走"
+  },
+  "メイショウシンタケ": {
+   "rank": "B",
+   "comment": "出来は良",
+   "horse_num": "12",
+   "status": "前走"
+  },
+  "ヒルノドゴール": {
+   "rank": "B",
+   "comment": "粘り増す",
+   "horse_num": "13",
+   "status": "前走"
+  },
+  "アドマイヤデイトナ": {
+   "rank": "B",
+   "comment": "出来は良",
+   "horse_num": "14",
+   "status": "前走"
+  },
+  "スリールミニョン": {
+   "rank": "C",
+   "comment": "やや良化",
+   "horse_num": "15",
+   "status": "前走"
+  }
+ }
+}
