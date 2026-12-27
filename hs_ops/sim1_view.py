@@ -16,8 +16,8 @@ CSS = """
 .s1 .g{display:inline-block;font-weight:700;border-radius:6px;padding:1px 9px;margin-right:6px}
 .s1 .gS{background:var(--sbg);color:var(--s)}.s1 .gA{background:var(--abg);color:var(--a)}.s1 .gB{background:var(--bbg);color:var(--b)}
 .s1 .g判定保留,.s1 .g対象外{background:var(--holdbg);color:var(--hold)}
-.s1 .kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:2px 14px}.s1 .kv div b{font-weight:600}
-.s1 .tw{overflow-x:auto}.s1 table{border-collapse:collapse;font-size:12.5px;white-space:nowrap}
+.s1{max-width:100%;overflow-wrap:anywhere}.s1 .kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(210px,100%),1fr));gap:2px 14px}.s1 .kv div b{font-weight:600}
+.s1 .tw{overflow-x:auto;max-width:100%}.s1 table.fm td{white-space:normal}.s1 table{border-collapse:collapse;font-size:12.5px;white-space:nowrap}
 .s1 th,.s1 td{border-bottom:1px solid var(--ln);padding:3px 6px;text-align:right}.s1 th{color:var(--mut);font-weight:600;position:sticky;top:0;background:var(--bg)}
 .s1 td.l,.s1 th.l{text-align:left}.s1 .warn{color:var(--warn)}.s1 .good{color:var(--good)}
 .s1 ul{margin:4px 0 4px 18px;padding:0}.s1 .seq{font-family:ui-monospace,Menlo,monospace;letter-spacing:.5px}
@@ -28,7 +28,7 @@ CSS = """
 .s1 .el{border:1px solid var(--ln);border-radius:8px;padding:8px 12px;margin:10px 0}.s1 .el label{margin-right:14px;white-space:nowrap}
 .s1 tr.hid{display:none}.s1 tr.out td{opacity:.42}.s1 tr.out td:nth-child(2){text-decoration:line-through}
 .s1 button{font:inherit;padding:2px 10px;border:1px solid var(--ln);border-radius:6px;background:var(--card);color:var(--fg);cursor:pointer}
-.s1 select{font:inherit;max-width:100%}.s1 .small{font-size:11.5px;white-space:normal;min-width:220px}
+.s1 select{font:inherit;max-width:100%}.s1 .small{font-size:11.5px;white-space:normal;min-width:min(220px,60vw)}
 @media (max-width:600px){.s1{font-size:13px}.s1 .kv{grid-template-columns:1fr 1fr}}
 """
 DARK_CSS = """
@@ -121,9 +121,9 @@ def development(r):
          f'<div>ペース: スロー <b>{pc["スロー"]}%</b>・平均 <b>{pc["平均"]}%</b>・ハイ <b>{pc["ハイ"]}%</b>（基準ラップからのずれの予測 {num(pc["基準からのずれ秒"], 2, True)}秒・プラスがスロー）</div>',
          f'<div>逃げ候補: {seq(pc["逃げ候補"])}・単騎逃げ候補: {seq(pc["単騎逃げ候補"]) if pc["単騎逃げ候補"] else "なし"}・先行馬 {pc["先行馬の数"]}頭（逃げた経験の多い馬 {pc["逃げ馬の数"]}頭）</div>',
          f'<div>見込み: {e(pc["見込み"])}</div>',
-         '<h3>予想の隊列（馬番・前から）</h3><table>']
+         '<h3>予想の隊列（馬番・前から）</h3><div class="tw"><table class="fm">']
     for k, v in f.items(): s.append(f'<tr><th class="l">{e(k)}</th><td class="l">{seq(v)}</td></tr>')
-    s.append(f'</table><div class="mut">{e(r["隊列の注"])} 馬場の内外・馬身差は予測しない。</div>')
+    s.append(f'</table></div><div class="mut">{e(r["隊列の注"])} 馬場の内外・馬身差は予測しない。</div>')
     return "".join(s)
 
 
