@@ -18,6 +18,12 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 # タブが画面の幅に入りきらないとき、右側が隠れずに折り返して全部見えるようにする（表示のみ）
+try:
+    import sys as _sys, pathlib as _pl
+    _sys.path.insert(0, str(_pl.Path(__file__).resolve().parent / "hs_ops"))
+    from pin_cols import pin as _pin          # 横スクロールの表で馬名の列を左に固定（表示のみ）
+except Exception:
+    _pin = lambda h: h
 st.markdown("""<style>
 div[data-baseweb="tab-list"]{flex-wrap:wrap;row-gap:2px;overflow-x:visible}
 div[data-baseweb="tab-list"] button[data-baseweb="tab"]{flex:0 0 auto}
@@ -337,7 +343,7 @@ race = filtered[sel_idx]
 
 if s1_day:
     with st.expander(f"📋 {sel_date} の一覧（評価 S/A/B・H7 の軸・SPL 1位・SIM1 1位・ペース・波乱度）", expanded=False):
-        st.html(sim1_view.render_day(s1_day["raw"]))
+        st.html(_pin(sim1_view.render_day(s1_day["raw"])))
 
 data = parse_csv(race["path"])
 df   = data["df"]
@@ -415,8 +421,8 @@ if _hs_race:
                 _ax2 = _a2.selectbox("2頭目（2軸・1着2着固定用・初期値 H7 2位）", _axo, index=_axo.index(_d2) if _d2 in _axo else 0,
                                      format_func=lambda n: "（なし）" if n is None else _nm[n], key=f"elb_{_rid}")
                 st.caption("軸の変更は個人検討用のシミュレーションで、本番の固定予想・記録には入れない。")
-            st.html(sim1_view.render_race(_s1_race, J=_J, hide=_hide, hsr=_hs_race, meta=s1_day["raw"].get("meta"), tens=_X,
-                                          drop=_drop, keep=_keep, ax=_ax, ax2=_ax2))
+            st.html(_pin(sim1_view.render_race(_s1_race, J=_J, hide=_hide, hsr=_hs_race, meta=s1_day["raw"].get("meta"), tens=_X,
+                                          drop=_drop, keep=_keep, ax=_ax, ax2=_ax2)))
             st.caption(f"SIM1 作成 {s1_day['raw']['meta'].get('作成時刻', '')}・{s1_day['raw']['meta'].get('モデル版', '')}"
                        + (f"・{s1_day['raw']['meta'].get('注')}" if s1_day['raw']['meta'].get('注') else ""))
     else:
@@ -437,13 +443,13 @@ if _hs_race:
             pass
         _extra = {"馬場": data.get("race_track", ""), "ペース": _pace, "馬場傾向": _bias_line, "案G注記": _g0n,
                   "強み弱み": {str(x["馬番"]): x for x in data.get("horse_notes", [])}}
-        st.html(hs_view.render_race(_hs_race, hs_day["meta"], _extra))
+        st.html(_pin(hs_view.render_race(_hs_race, hs_day["meta"], _extra)))
         try:
             _sum = json.loads((RESULTS_DIR / "hs_summary.json").read_text(encoding="utf-8"))
         except Exception:
             _sum = None
         if _sum and _sum.get("方式"):
-            st.html(hs_view.render_summary(_sum))
+            st.html(_pin(hs_view.render_summary(_sum)))
         st.caption(f"記録時刻 {hs_day['meta'].get('記録時刻', '')}・{hs_day['meta'].get('モデル版', '')}")
     _g0_ctx = tab_g0
 else:
@@ -533,6 +539,7 @@ with _g0_ctx:
             st.dataframe(
                 df[show_cols].set_index("順位"),
                 use_container_width=True,
+                column_config={"馬名": st.column_config.Column("馬名", pinned=True)} if "馬名" in show_cols else None,
                 height=min(50 + len(df) * 38, 520),
             )
 
@@ -657,7 +664,8 @@ with _g0_ctx:
     if not df.empty and "加点内訳" in df.columns:
         with st.expander("加点・減点詳細"):
             detail_cols = [c for c in ["馬番", "馬名", "合計スコア", "旧スコア(参考)", "加点内訳", "減点内訳"] if c in df.columns]
-            st.dataframe(df[detail_cols].set_index("馬番"), use_container_width=True)
+            st.dataframe(df[detail_cols].set_index("馬番"), use_container_width=True,
+                         column_config={"馬名": st.column_config.Column("馬名", pinned=True)} if "馬名" in detail_cols else None)
 
     # ── HTML レースレポート ────────────────────────────────────────────────────────
     report_dir   = RESULTS_DIR / race["date"] / race["venue"]

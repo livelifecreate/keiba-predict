@@ -154,14 +154,15 @@ def wide(st, df, groups, text, key):
     names = [g for g, cs in groups if cs] + ([TXT] if text else []) + [ALL]
     ch = st.radio("表示する列", names, horizontal=True, key=key, label_visibility="collapsed")
     if ch == ALL:
-        st.dataframe(df, hide_index=True, width="stretch"); return
+        pc = {c: st.column_config.Column(c, pinned=True) for c in ("馬番", "馬名") if c in df.columns}   # 横にずらしても馬番・馬名は左に残す
+        st.dataframe(df, hide_index=True, width="stretch", column_config=pc or None); return
     if ch == TXT:
         for _, x in df.iterrows():
             items = [f"{c}: {x[c]}" for c in text if c in df.columns and not _blank(x[c])]
             st.markdown(f"**{x['馬番']} {x['馬名']}**　" + (" ／ ".join(items) if items else "（なし）"))
         return
     cols = ["馬番", "馬名"] + dict(groups)[ch]
-    cfg = {"馬番": st.column_config.Column("馬番", width=40), "馬名": st.column_config.Column("馬名", width=96)}
+    cfg = {"馬番": st.column_config.Column("馬番", width=40, pinned=True), "馬名": st.column_config.Column("馬名", width=96, pinned=True)}
     for c in cols[2:]: cfg[c] = st.column_config.Column(SHORT.get(c, c), width=66 if df[c].dtype == object else 56, help=c)
     st.dataframe(df[cols], hide_index=True, width="stretch", column_config=cfg)
 
