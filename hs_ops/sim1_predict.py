@@ -182,11 +182,15 @@ def race_out(rid, T, U, rc, recs):
     scen["統合"] = form["ゴール"][:5]
     v, s = rc["場"], rc["芝ダ"]
     ph = C.phys(v, s)
-    course = dict(回り="左" if v in JRA_LEFT else "右", 直線m=ph["straight"] if ph["straight"] else "不明",
-                  高低差m=ph["elev"] if ph["elev"] else "不明",
+    import course_info as CI   # 第18次: 表示はコースマスタ（JRA 公式・全10場）から。SIM1 の入力（C.phys）は学習時のまま変えない
+    ci = CI.info(v, s, rc["距離"], note=rc.get("コース表記"))
+    course = dict(回り="左" if v in JRA_LEFT else "右", 直線m=ci["最終直線m"] if ci["最終直線m"] is not None else "不明",
+                  高低差m=ci["高低差m"] if ci["高低差m"] is not None else "不明",
                   ゴール前の上り坂={1: "あり", 0: "なし"}.get(ph["slope_goal"], "不明"),
-                  内回り外回り="不明（出馬表に区別がない）" if (v, s) in INNER_OUTER else "区別なし",
-                  最初のコーナーまでの距離="不明", 出典="JRA公式 コース紹介（2026-12-26確認）")
+                  内回り外回り=f"{ci['内外']}（{ci['内外の根拠']}）" if ci["内外"] not in ("区別なし",) else "区別なし（この競馬場・芝ダには内外がない）",
+                  最初のコーナーまでの距離=(f"{ci['最初のコーナーまで']}（{ci['最初のコーナーまでの種類']}）" if ci["最初のコーナーまで"] else "不明（公式の表に記載なし）"),
+                  経路=ci.get("経路") or "", モデルの入力=f"直線 {ph['straight'] or '空欄'}・高低差 {ph['elev'] or '空欄'}（学習時の値のまま）",
+                  出典=ci.get("出典") or "JRA公式 コース紹介")
     # 波乱度（市場の情報なし）
     u = U.loc[rid] if rid in U.index else None
     upset = None if u is None else dict(U1_1番人気3着外=round(float(u.U1) * 100, 1), U2_上位人気2頭以上3着外=round(float(u.U2) * 100, 1),

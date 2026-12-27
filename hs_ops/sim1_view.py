@@ -116,7 +116,7 @@ def development(r):
     pc = r["ペース"]; c = r["コース"]; f = r["隊列"]
     seq = lambda xs: '<span class="seq">' + " ".join(e(x) for x in xs) + "</span>"
     s = ['<h3>展開の想定</h3><div class="card"><div class="kv">',
-         f'<div>回り: {e(c["回り"])}</div><div>最後の直線: {e(c["直線m"])}m</div><div>高低差: {e(c["高低差m"])}m</div><div>ゴール前の上り坂: {e(c["ゴール前の上り坂"])}</div>',
+         f'<div>回り: {e(c["回り"])}</div><div>最後の直線: {e(c["直線m"])}{"m" if isinstance(c["直線m"], (int, float)) else ""}</div><div>高低差: {e(c["高低差m"])}{"m" if isinstance(c["高低差m"], (int, float)) else ""}</div><div>ゴール前の上り坂: {e(c["ゴール前の上り坂"])}</div>',
          f'<div>内回り/外回り: {e(c["内回り外回り"])}</div><div>最初のコーナーまで: {e(c["最初のコーナーまでの距離"])}</div></div><div class="mut">{e(c["出典"])}</div></div>',
          f'<div>ペース: スロー <b>{pc["スロー"]}%</b>・平均 <b>{pc["平均"]}%</b>・ハイ <b>{pc["ハイ"]}%</b>（基準ラップからのずれの予測 {num(pc["基準からのずれ秒"], 2, True)}秒・プラスがスロー）</div>',
          f'<div>逃げ候補: {seq(pc["逃げ候補"])}・単騎逃げ候補: {seq(pc["単騎逃げ候補"]) if pc["単騎逃げ候補"] else "なし"}・先行馬 {pc["先行馬の数"]}頭（逃げた経験の多い馬 {pc["逃げ馬の数"]}頭）</div>',

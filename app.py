@@ -262,6 +262,20 @@ def load_sim1(d: str):
 
 s1_day = load_sim1(sel_date) if sim1_view else None
 
+# SIM2（第18次: SIM1-V3・SIM2-M5・M6・伏兵・参考買い目）。hs_ops/sim2_predict.py が results/<日付>/sim2/races.json に書く（2026-12-27〜）
+try:
+    import sim2_view
+except Exception:
+    sim2_view = None
+
+
+@st.cache_data(ttl=60)
+def load_sim2(d: str):
+    return sim2_view.load(d) if sim2_view else None
+
+
+s2_day = load_sim2(sel_date)
+
 
 def _s1_of(r):
     return (s1_day or {}).get("races", {}).get((r["venue"], r["race_num"])) if s1_day else None
@@ -349,8 +363,17 @@ st.markdown(
 _hs_race = _hs_of(race)
 if _hs_race:
     _s1_race = _s1_of(race)
+    _s2_race = (s2_day or {}).get("races", {}).get((race["venue"], race["race_num"])) if s2_day else None
     if _s1_race:
-        tab_main, tab_s1, tab_g0 = st.tabs(["🎯 H7・SPL の予想（メイン）", f"🧭 展開・評価 {_s1_race.get('評価', '')}（SIM1）", "案G の予想（比較用）"])
+        _tabs = st.tabs(["🎯 H7・SPL の予想（メイン）", f"🧭 展開・評価 {_s1_race.get('評価', '')}（SIM1）"]
+                        + (["🔬 全モデル比較・伏兵（V3・M5・M6）"] if _s2_race else []) + ["案G の予想（比較用）"])
+        tab_main, tab_s1, tab_g0 = _tabs[0], _tabs[1], _tabs[-1]
+        if _s2_race:
+            with _tabs[2]:
+                try:
+                    sim2_view.draw(st, _s2_race, s2_day["meta"])
+                except Exception as _e:
+                    st.warning(f"SIM2 の表示に失敗（{type(_e).__name__}）。H7・SPL の予想はメインのタブにあります。")
         with tab_s1:
             # 消去候補（表示だけの絞り込み。順位・確率・正式な買い目は変えない・初期値はすべて未選択）
             _rid = _s1_race["race_id"]

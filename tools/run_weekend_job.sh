@@ -93,4 +93,27 @@ else
 Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>" && echo "コミット: $(git log --oneline -1)"
   git push origin main && echo "push 完了" || echo "⚠ push 失敗"
 fi
+# SIM2（第18次: SIM1-V3・SIM2-M5・M6・伏兵/危険な人気馬の表示・研究用の比較買い目 P0〜P3）。SIM1 の push の後に別プログラムで実行。
+# 失敗しても H7・SPL・SIM1 には影響しない。SIM2=0 で無効（2026-12-27〜）
+echo "----- $(date '+%H:%M:%S') SIM2（V3・M5・M6・伏兵） -----"
+if [[ "${SIM2:-1}" != "0" ]]; then
+  if [[ "$MODE" == "predict" ]]; then
+    "$PY" -u hs_ops/sim2_predict.py --date "$TODAY" || echo "⚠ SIM2 の予想に失敗（H7・SPL・SIM1 は記録済み）"
+    S2MSG="$TODAY SIM2 展開・伏兵（自動実行）"
+  else
+    [[ -f "results/$TODAY/sim2/races.json" ]] && { "$PY" -u hs_ops/sim2_score.py --date "$TODAY" || echo "⚠ SIM2 の照合に失敗"; }
+    S2MSG="$TODAY SIM2 結果照合（自動実行）"
+  fi
+  for P in "results/$TODAY/sim2" results/sim2_summary.json; do
+    [[ -e "$P" ]] && git add "$P"
+  done
+  if git diff --cached --quiet; then
+    echo "SIM2: 変更なし（コミットせず）"
+  else
+    git commit -q -m "$S2MSG
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" && echo "コミット: $(git log --oneline -1)"
+    git push origin main && echo "push 完了" || echo "⚠ push 失敗"
+  fi
+fi
 echo "===== $(date '+%Y-%m-%d %H:%M:%S') 終了 ====="
