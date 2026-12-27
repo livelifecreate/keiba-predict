@@ -19,6 +19,7 @@ import sim1_core as C          # noqa: E402
 import sim2_core as S2         # noqa: E402
 import sim1_predict as SP      # noqa: E402
 import course_info as CI       # noqa: E402
+import sim2_status as ST       # noqa: E402
 
 VERSION = "SIM2-本番 v18.1（2026-12-27）"
 PACE_JP = {1: "スロー", 2: "平均", 3: "ハイ"}
@@ -265,7 +266,9 @@ def one_race(rid, g, R, rc, s1, tr, art, d, TH, log):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--date", required=True); ap.add_argument("--out"); ap.add_argument("--hs-dir"); ap.add_argument("--sim1-dir")
-    ap.add_argument("--no-fetch", action="store_true"); a = ap.parse_args(); d = a.date
+    ap.add_argument("--no-fetch", action="store_true")
+    ap.add_argument("--run-kind", choices=["自動", "手動"], default="手動", help="自動＝土日の自動実行（run_weekend_job.sh が付ける）。手で動かすときは付けない＝手動")
+    a = ap.parse_args(); d = a.date
     if os.environ.get("SIM2", "1") == "0": print("SIM2=0 のため実行しない"); return 0
     t0 = datetime.now()
     out = Path(a.out) if a.out else BASE / "results" / d / "sim2"
@@ -334,9 +337,12 @@ def main():
     first_st = min((str(r.get("発走") or "23:59") for r in races.values()), default="23:59")
     late = f"{t0:%Y-%m-%d %H:%M}" > f"{d} {first_st}"
     meta = dict(日付=d, 作成時刻=f"{datetime.now():%Y-%m-%d %H:%M:%S}", 所要秒=round((datetime.now() - t0).total_seconds(), 1), 版=VERSION,
-                テスト=bool(meta0.get("テスト")) or late or bool(a.out), 記録=log,
-                注=("最初のレースの発走後に作成（予想日より前のデータだけを使用）。集計に入れない。" if late else "") +
+                テスト=bool(meta0.get("テスト")) or bool(a.out), 実行方法=a.run_kind, 実行開始時刻=f"{t0:%Y-%m-%d %H:%M:%S}",
+                予想確定時刻=f"{datetime.now():%Y-%m-%d %H:%M:%S}", 記録=log,
+                注=("最初のレースの発走後に作成（予想日より前のデータだけを使用）。" if late else "") + "集計に入れるかはレースごとの「集計の区分」（sim2_status.py）。" +
                    "V3・M5・M6 は展開の研究モデル（第17次 時系列修正版）。正式な順位・買い目は H7。M6 の上がり改善は第17次で未確認。")
+    for r in outs: r["集計の区分"] = ST.classify(meta, r, d)       # 第18.5次: レースごとに 区分・集計対象・除外理由
+    meta["集計の区分の件数"] = {k: sum(r["集計の区分"]["区分"] == k for r in outs) for k in sorted({r["集計の区分"]["区分"] for r in outs})}
     (out / "races.json").write_text(json.dumps(dict(meta=meta, races=outs), ensure_ascii=False, indent=1, default=str), encoding="utf-8")
     if allh: pd.concat(allh).to_csv(out / "horses.csv", index=False, encoding="utf-8-sig")
     with open(out / "sha256.txt", "w") as f:

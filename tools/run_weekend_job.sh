@@ -98,7 +98,7 @@ fi
 echo "----- $(date '+%H:%M:%S') SIM2（V3・M5・M6・伏兵） -----"
 if [[ "${SIM2:-1}" != "0" ]]; then
   if [[ "$MODE" == "predict" ]]; then
-    "$PY" -u hs_ops/sim2_predict.py --date "$TODAY" || echo "⚠ SIM2 の予想に失敗（H7・SPL・SIM1 は記録済み）"
+    "$PY" -u hs_ops/sim2_predict.py --date "$TODAY" --run-kind 自動 || echo "⚠ SIM2 の予想に失敗（H7・SPL・SIM1 は記録済み）"
     S2MSG="$TODAY SIM2 展開・伏兵（自動実行）"
   else
     [[ -f "results/$TODAY/sim2/races.json" ]] && { "$PY" -u hs_ops/sim2_score.py --date "$TODAY" || echo "⚠ SIM2 の照合に失敗"; }
