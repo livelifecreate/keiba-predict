@@ -254,6 +254,12 @@ def load_hs(d: str):
 
 hs_day = load_hs(sel_date) if hs_view else None
 
+# 買い目カードと H7・SPL の2つの順位表（表示だけ・2026-12-31〜）。重賞専用（14頭以上）の選び方は hs_ops/graded.py
+try:
+    import race_top
+except Exception:
+    race_top = None
+
 # SIM1（展開予測・評価 S/A/B）。hs_ops/sim1_predict.py が results/<日付>/sim1/races.json に書く（2026-12-27〜）。無ければ従来どおり
 try:
     import sim1_view
@@ -327,7 +333,7 @@ st.sidebar.markdown(f"**{len(filtered)} レース**")
 def _label(r):
     h = _hs_of(r)
     if h:
-        tag = "🎯HS-A＋◎B" if h.get("HS_B") else ("🎯HS-A" if h.get("HS_A") else "見送り")
+        tag = "🎯HS-A＋◎B" if h.get("HS_B") else ("🎯HS-A" if h.get("HS_A") else ("🏆重賞専用" if (race_top and race_top.GR.is_target(h)) else "見送り"))
         g = (_s1_of(r) or {}).get("評価")
         return f"{('[' + g + '] ') if g else ''}{tag}  {r['label']}"
     return f"{SIGN_LABEL.get(r['sign_tag'], r['sign_tag'] or '⚠')}  {r['label']}"
@@ -443,6 +449,21 @@ if _hs_race:
             pass
         _extra = {"馬場": data.get("race_track", ""), "ペース": _pace, "馬場傾向": _bias_line, "案G注記": _g0n,
                   "強み弱み": {str(x["馬番"]): x for x in data.get("horse_notes", [])}}
+        if race_top:
+            try:
+                _s1r = _s1_of(race)
+                try:
+                    _Jt = sim1_view.load_elim(sel_date, _s1r) if (_s1r and sim1_view and _s1r.get("状態") == "ok") else None
+                except Exception:
+                    _Jt = None
+                try:
+                    _d20 = race_top.load_dark20(sel_date, _hs_race["race_id"])
+                except Exception:
+                    _d20 = None
+                st.html(race_top.render(_hs_race, _s1r, _Jt, _d20))
+                st.markdown("#### 詳細（従来の表示）")
+            except Exception as _e:
+                st.warning(f"買い目カードの表示に失敗（{type(_e).__name__}）。下の詳細はそのまま見られます。")
         st.html(_pin(hs_view.render_race(_hs_race, hs_day["meta"], _extra)))
         try:
             _sum = json.loads((RESULTS_DIR / "hs_summary.json").read_text(encoding="utf-8"))

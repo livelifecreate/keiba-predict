@@ -20,6 +20,7 @@ import numpy as np, pandas as pd
 HERE = Path(__file__).resolve().parent; BASE = HERE.parent
 sys.path[:0] = [str(HERE), str(BASE)]
 import hs_core as HC   # noqa: E402
+import graded as GR    # noqa: E402  重賞専用・検証運用（2026-12-31〜・HS-A/HS-B の計算には関与しない）
 
 CLS = {2: "2勝クラス", 3: "3勝クラス", 4: "OP", 5: "重賞"}
 MAIN_ATT = ["初ダート", "初芝", "ブリンカー着用開始", "ブリンカー着用", "ブリンカーを外す", "去勢後初戦", "転厩初戦", "距離延長400m以上", "距離短縮400m以上",
@@ -159,9 +160,10 @@ def _int(v):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--date", required=True); ap.add_argument("--asof", default=None)
     ap.add_argument("--test", action="store_true", help="表示テスト（記録の集計に入れない・ブリンカー記録に追記しない）")
+    ap.add_argument("--out", default=None, help="出力先（動作確認用。既定は results/{日付}/hs）")
     a = ap.parse_args(); d = a.date
     asof = datetime.strptime(a.asof, "%Y-%m-%d %H:%M") if a.asof else datetime.now()
-    out = BASE / "results" / d / "hs"
+    out = Path(a.out) if a.out else BASE / "results" / d / "hs"
     if (out / "races.json").exists(): print(f"作成済みのため上書きしない: {out}"); return 0
     out.mkdir(parents=True, exist_ok=True); log = []
     X, tens, csvs, odds = HC.compute(d, asof, log)
@@ -171,7 +173,9 @@ def main():
     races = []
     for rid, g in X.groupby("rid", sort=False):
         T, nums = tens[rid]
-        races.append(race_dict(d, rid, g, T, nums, csvs[rid], odds[rid], A, asof, a.test))
+        r = race_dict(d, rid, g, T, nums, csvs[rid], odds[rid], A, asof, a.test)
+        if GR.is_target(r): r["重賞専用"] = GR.build(r, odds[rid])   # 表示と並行記録だけ。HS-A/HS-B・tickets.csv は変えない
+        races.append(r)
     races.sort(key=lambda r: (r["発走"], r["race_id"]))
     meta = dict(日付=d, 記録時刻=f"{asof:%Y-%m-%d %H:%M}", 作成時刻=f"{datetime.now():%Y-%m-%d %H:%M:%S}", テスト=a.test, モデル版=HC.VERSION, 記録=log,
                 注=("表示テスト: レース後に、予想時点（記録時刻）までのデータだけで作成。正式な記録ではない。" if a.test else ""))
@@ -194,6 +198,9 @@ def main():
     pd.DataFrame(rec).to_csv(out / "tickets.csv", index=False, encoding="utf-8-sig")
     A.to_csv(out / "attention.csv", index=False, encoding="utf-8-sig")
     fixed = ["races.json", "horses.csv", "tickets.csv"]
+    gt = [x for r in races for x in GR.ticket_rows(d, r)]
+    if gt:   # 重賞専用（14頭以上）の A・B・C・D を予想時点で固定（研究用の並行記録）
+        pd.DataFrame(gt).to_csv(out / "graded_tickets.csv", index=False, encoding="utf-8-sig"); fixed.append("graded_tickets.csv")
     try:    # SPL の着順確率 T[1着,2着,3着]（消去後の残存確率の表示用・2026-12-27〜）。H7・SPL の予想値は変えない
         np.savez_compressed(out / "spl_tensor.npz", **{f"T_{rid}": tens[rid][0] for rid in tens}, **{f"nums_{rid}": tens[rid][1] for rid in tens})
         fixed.append("spl_tensor.npz")
@@ -202,7 +209,7 @@ def main():
     with open(out / "sha256.txt", "w") as f:
         for fn in fixed: f.write(f"{hashlib.sha256((out / fn).read_bytes()).hexdigest()}  {fn}\n")
     print("\n".join(log))
-    print(f"固定 → {out}  {len(races)}R・HS-A {sum(r['HS_A'] for r in races)}R・HS-B {sum(r['HS_B'] for r in races)}R")
+    print(f"固定 → {out}  {len(races)}R・HS-A {sum(r['HS_A'] for r in races)}R・HS-B {sum(r['HS_B'] for r in races)}R・重賞専用 {sum('重賞専用' in r for r in races)}R")
     return 0
 
 

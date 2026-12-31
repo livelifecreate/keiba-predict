@@ -200,7 +200,8 @@ def render_race(r, meta=None, extra=None):
              f"<div>馬連4点（H7 1位軸 - 2〜5位）: {um}</div><div>馬単4点（1位→2〜5位・オッズ未記録）: {e('　'.join(ref['馬単4点']))}</div>"
              f"<div>三連複6点（H7）: {e('　'.join(x['組'] for x in r['買い目']))}</div>"
              f"<div class='note'>P1（予測人気）の6点: {e('　'.join(ref['P1の6点']))}<br>比較用 G0（本番の案G）の6点: {e('　'.join(ref['G0の6点']) or '—')}</div>"
-             + ("<div class='warn'>重賞は購入対象外（参考表示のみ）。</div>" if r["重賞"] else "") + "</div>")
+             + (("<div class='warn'>重賞（出走予定14頭以上）は上の「重賞専用・検証運用」の買い目カードが標準予想（H7＋SPL方式）。この欄の H7 の6点は並行記録の A。</div>"
+                 if r.get("重賞専用") or (r["重賞"] and r["予想時点頭数"] >= 14) else "<div class='warn'>重賞（14頭未満）は購入対象外（参考表示のみ）。</div>") if r["重賞"] else "") + "</div>")
     return CSS + "<div class='hs'>" + "".join(o) + "</div>"
 
 

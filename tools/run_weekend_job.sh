@@ -57,9 +57,10 @@ if [[ "$MODE" == "predict" ]]; then
   HSMSG="$TODAY H7・SPL 予想（自動実行）"
 else
   "$PY" -u hs_ops/hs_score.py --date "$TODAY"
+  "$PY" -u hs_ops/graded_score.py --date "$TODAY"   # 重賞専用（14頭以上）の A・B・C・D の照合（記録のみ・失敗しても HS には影響なし）
   HSMSG="$TODAY H7・SPL 結果照合（自動実行）"
 fi
-for P in "results/$TODAY/hs" results/hs_summary.json data/blinker_log.csv; do
+for P in "results/$TODAY/hs" results/hs_summary.json results/graded_summary.json data/blinker_log.csv; do
   [[ -e "$P" ]] && git add "$P"
 done
 if git diff --cached --quiet; then
@@ -111,6 +112,29 @@ if [[ "${SIM2:-1}" != "0" ]]; then
     echo "SIM2: 変更なし（コミットせず）"
   else
     git commit -q -m "$S2MSG
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" && echo "コミット: $(git log --oneline -1)"
+    git push origin main && echo "push 完了" || echo "⚠ push 失敗"
+  fi
+fi
+# DARK20（第20.5次・穴馬特選の研究用並行記録 E〜H）。SIM2 の push の後に別プログラムで実行。
+# 対象は重賞専用と同じ（G1〜G3・14頭以上）。失敗しても H7・SPL・SIM・重賞専用には影響しない。DARK20=0 で無効（2026-12-31〜）
+echo "----- $(date '+%H:%M:%S') DARK20（研究用） -----"
+if [[ "${DARK20:-1}" != "0" ]]; then
+  if [[ "$MODE" == "predict" ]]; then
+    "$PY" -u hs_ops/dark20.py --date "$TODAY" || echo "⚠ DARK20 の記録に失敗"
+    D2MSG="$TODAY DARK20 穴馬特選・研究用（自動実行）"
+  else
+    [[ -f "results/$TODAY/dark20/dark20.json" ]] && { "$PY" -u hs_ops/dark20_score.py --date "$TODAY" || echo "⚠ DARK20 の照合に失敗"; }
+    D2MSG="$TODAY DARK20 結果照合（自動実行）"
+  fi
+  for P in "results/$TODAY/dark20" results/dark20_summary.json; do
+    [[ -e "$P" ]] && git add "$P"
+  done
+  if git diff --cached --quiet; then
+    echo "DARK20: 変更なし（コミットせず）"
+  else
+    git commit -q -m "$D2MSG
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" && echo "コミット: $(git log --oneline -1)"
     git push origin main && echo "push 完了" || echo "⚠ push 失敗"
